@@ -165,7 +165,7 @@ function corsHeaders(request, env) {
   const origin = request.headers.get("origin") || "";
   const allowed = (env.ALLOWED_ORIGINS || "").split(",").map((s) => s.trim());
   const vercelPreview =
-    /^https:\/\/[a-z0-9-]+(-noblehong0-9075s-projects)?\.vercel\.app$/;
+    /^https:\/\/[a-z0-9-]+-noblehong0-9075s-projects\.vercel\.app$/;
   const ok = allowed.includes(origin) || vercelPreview.test(origin);
   const h = {
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
@@ -2433,6 +2433,95 @@ async function handleConsultationBar(request, env) {
 }
 
 // ─────────────────────────────────────────────────────────────────
+// 핸들러: ID/PW 로그인 (OTP 대체)
+// ─────────────────────────────────────────────────────────────────
+async function handleAdminLogin(request, env) {
+  if (request.method !== "POST")
+    return json({ error: "Method not allowed" }, 405);
+  const ct = (request.headers.get("content-type") || "").toLowerCase();
+  if (!ct.includes("application/json"))
+    return json({ error: "application/json required" }, 415);
+
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return json({ error: "Invalid JSON" }, 400);
+  }
+
+  const SECRET = env.ADMIN_JWT_SECRET;
+  const SESSION_TTL = parseInt(env.ADMIN_SESSION_TTL || "43200", 10);
+  const ADMIN_USER = env.ADMIN_USERNAME;
+  const ADMIN_PW = env.ADMIN_PASSWORD;
+  if (!SECRET || !ADMIN_USER || !ADMIN_PW)
+    return json({ error: "Server misconfigured" }, 500);
+
+  const username = String(body.username || "").trim();
+  const password = String(body.password || "");
+  if (!username || !password)
+    return json({ error: "Username/Password required" }, 400);
+
+  // 입력 길이 동일하지 않으면 dummy 비교로 timing 일치
+  const u1 =
+    username.length === ADMIN_USER.length ? username : ADMIN_USER + "x";
+  const p1 = password.length === ADMIN_PW.length ? password : ADMIN_PW + "x";
+  let userDiff = 0,
+    pwDiff = 0;
+  for (let i = 0; i < ADMIN_USER.length; i++)
+    userDiff |= u1.charCodeAt(i) ^ ADMIN_USER.charCodeAt(i);
+  for (let i = 0; i < ADMIN_PW.length; i++)
+    pwDiff |= p1.charCodeAt(i) ^ ADMIN_PW.charCodeAt(i);
+  const ok =
+    userDiff === 0 &&
+    pwDiff === 0 &&
+    username.length === ADMIN_USER.length &&
+    password.length === ADMIN_PW.length;
+
+  const ip = clientIP(request, env);
+  const BOT = env.ADMIN_TG_BOT_TOKEN;
+  const CHAT = env.ADMIN_TG_CHAT_ID;
+
+  if (!ok) {
+    if (BOT && CHAT) {
+      bgRun(
+        env,
+        fetch(`https://api.telegram.org/bot${BOT}/sendMessage`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            chat_id: CHAT,
+            text: `[노블홍/admin] ⚠️ 로그인 실패\nIP: ${ip}\nID: ${username.slice(0, 30)}`,
+          }),
+        }),
+      );
+    }
+    await new Promise((r) => setTimeout(r, 500)); // 무차별 대입 방어
+    return json({ error: "Invalid credentials" }, 401);
+  }
+
+  const token = await signJWT({ sub: "admin" }, SECRET, SESSION_TTL);
+  const sessionCookie = `admin_session=${token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${SESSION_TTL}`;
+
+  if (BOT && CHAT) {
+    bgRun(
+      env,
+      fetch(`https://api.telegram.org/bot${BOT}/sendMessage`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          chat_id: CHAT,
+          text: `[노블홍/admin] ✅ 관리자 로그인 성공\nIP: ${ip}\n세션 유효: ${Math.floor(SESSION_TTL / 3600)}시간`,
+        }),
+      }),
+    );
+  }
+
+  return json({ ok: true, expiresIn: SESSION_TTL }, 200, {
+    "Set-Cookie": sessionCookie,
+  });
+}
+
+// ─────────────────────────────────────────────────────────────────
 // 핸들러: me / logout
 // ─────────────────────────────────────────────────────────────────
 async function handleAdminMe(request, env) {
@@ -2604,13 +2693,7 @@ async function handleConsultationsUpdate(request, env) {
     const shaped = rowToAirtableShape(updated);
     return json({ ok: true, id: shaped.id, fields: shaped.fields });
   } catch (e) {
-    return json(
-      {
-        error: "DB update failed",
-        detail: String(e?.message || e).slice(0, 200),
-      },
-      500,
-    );
+    return json({ error: "DB update failed" }, 500);
   }
 }
 
@@ -2643,13 +2726,7 @@ async function handleConsultationsDelete(request, env) {
     const deleted = (r.meta?.changes || 0) > 0;
     return json({ ok: true, id, deleted });
   } catch (e) {
-    return json(
-      {
-        error: "DB delete failed",
-        detail: String(e?.message || e).slice(0, 200),
-      },
-      500,
-    );
+    return json({ error: "DB delete failed" }, 500);
   }
 }
 
@@ -2690,13 +2767,7 @@ async function handleBlacklistList(request, env) {
       records.length === PAGE_SIZE ? String(offset + PAGE_SIZE) : null;
     return json({ ok: true, records, offset: nextOffset });
   } catch (e) {
-    return json(
-      {
-        error: "DB query failed",
-        detail: String(e?.message || e).slice(0, 200),
-      },
-      500,
-    );
+    return json({ error: "DB query failed" }, 500);
   }
 }
 
@@ -2756,7 +2827,7 @@ async function handleBlacklistAdd(request, env) {
     const msg = String(e?.message || e);
     if (/UNIQUE|already exists/i.test(msg))
       return json({ error: "이미 등록된 번호입니다", field: "phone" }, 409);
-    return json({ error: "DB insert failed", detail: msg.slice(0, 200) }, 500);
+    return json({ error: "DB insert failed" }, 500);
   }
 }
 
@@ -2788,13 +2859,7 @@ async function handleBlacklistDelete(request, env) {
       .run();
     return json({ ok: true, id, deleted: (r.meta?.changes || 0) > 0 });
   } catch (e) {
-    return json(
-      {
-        error: "DB delete failed",
-        detail: String(e?.message || e).slice(0, 200),
-      },
-      500,
-    );
+    return json({ error: "DB delete failed" }, 500);
   }
 }
 
@@ -3044,10 +3109,7 @@ async function handleUpload(request, env) {
     const publicUrl = `${env.R2_PUBLIC_URL}/${key}`;
     return json({ ok: true, url: publicUrl, key, size: bytes.length });
   } catch (err) {
-    return json(
-      { error: "Upload failed", detail: String(err).slice(0, 200) },
-      500,
-    );
+    return json({ error: "Upload failed" }, 500);
   }
 }
 
@@ -3185,7 +3247,7 @@ async function handleYoutubeSync(request, env) {
   } catch (e) {
     const msg = (e?.message || "").slice(0, 200);
     tgDebug(env, `[noblehong/youtube-sync] ${msg}`);
-    return json({ error: "Sync 실패", detail: msg }, 500);
+    return json({ error: "Sync 실패" }, 500);
   }
 }
 
@@ -3757,13 +3819,7 @@ async function handleAnalyticsSummary(request, env) {
     const snapshot = await latestGa4Snapshot(env, range, startDate, endDate);
     return json({ ok: true, snapshot });
   } catch (e) {
-    return json(
-      {
-        error: "Analytics summary failed",
-        detail: String(e?.message || e).slice(0, 200),
-      },
-      500,
-    );
+    return json({ error: "Analytics summary failed" }, 500);
   }
 }
 
@@ -3801,7 +3857,7 @@ async function handleAnalyticsSync(request, env) {
   } catch (e) {
     const msg = String(e?.message || e).slice(0, 220);
     tgDebug(env, `[noblehong/ga4-sync] ${msg}`);
-    return json({ error: "GA4 sync failed", detail: msg }, 500);
+    return json({ error: "GA4 sync failed" }, 500);
   }
 }
 
