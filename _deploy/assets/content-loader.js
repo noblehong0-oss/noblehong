@@ -127,22 +127,9 @@
     }
   }
 
+  // 스크롤 등장 효과는 assets/js/motion.js 의 reveal 이 맡는다(없는 페이지는 건너뛴다)
   function applyReveal(parentEl) {
-    if (!parentEl || !window.gsap) return;
-    const items = parentEl.querySelectorAll(".reveal");
-    items.forEach((el) => {
-      gsap.to(el, {
-        scrollTrigger: window.ScrollTrigger && {
-          trigger: el,
-          start: "top 92%",
-          once: true,
-        },
-        opacity: 1,
-        y: 0,
-        duration: 0.7,
-        ease: "power2.out",
-      });
-    });
+    if (parentEl && window.reveal) reveal(parentEl.querySelectorAll(".reveal"), { start: 92 });
   }
 
   // ──────────── 페이지별 자동 렌더 함수 ────────────

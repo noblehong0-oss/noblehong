@@ -59,8 +59,7 @@
       href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400&display=swap"
       rel="stylesheet"
     />
-    <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
+    <script src="assets/js/motion.js"></script>
     <style>
       :root {
         --bg: #fffefb;
@@ -3240,26 +3239,8 @@
         gnb.classList.toggle("scrolled", window.scrollY > 50);
       });
 
-      // GSAP reveal
-      gsap.registerPlugin(ScrollTrigger);
-
-      /* MOTION STABILITY PATCH v3 — iOS URL bar 무시 */
-      if (typeof ScrollTrigger !== "undefined" && ScrollTrigger.config) {
-        ScrollTrigger.config({
-          ignoreMobileResize: true,
-          autoRefreshEvents: "visibilitychange,DOMContentLoaded,load",
-        });
-      }
-
-      gsap.utils.toArray(".reveal").forEach((el) => {
-        gsap.to(el, {
-          scrollTrigger: { trigger: el, start: "top 90%", once: true },
-          opacity: 1,
-          y: 0,
-          duration: 0.7,
-          ease: "power2.out",
-        });
-      });
+      // 스크롤 등장 효과
+      reveal(".reveal", { start: 90 });
 
       // ===== Couple Manager Search =====
       (function () {
@@ -3703,20 +3684,12 @@
                 );
               })
               .join("");
-            // GSAP reveal 재적용 (있을 때만)
-            if (window.gsap && window.ScrollTrigger) {
-              list
-                .querySelectorAll(".notice-item.reveal")
-                .forEach(function (el) {
-                  gsap.to(el, {
-                    opacity: 1,
-                    y: 0,
-                    duration: 0.6,
-                    ease: "expo.out",
-                    scrollTrigger: { trigger: el, start: "top 90%" },
-                  });
-                });
-            }
+            // 새로 그린 공지에 등장 효과를 다시 건다
+            reveal(list.querySelectorAll(".notice-item.reveal"), {
+              start: 90,
+              duration: 0.6,
+              ease: "expo.out",
+            });
           } catch (e) {
             // 네트워크 실패 — 하드코딩 그대로 두되 href만 살림
             list

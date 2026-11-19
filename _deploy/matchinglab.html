@@ -70,8 +70,7 @@
       href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400&display=swap"
       rel="stylesheet"
     />
-    <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
+    <script src="assets/js/motion.js"></script>
     <style>
       :root {
         --bg: #fffefb;
@@ -4983,68 +4982,16 @@
           .classList.toggle("scrolled", window.scrollY > 60);
       });
 
-      // GSAP Scroll Animations
-      gsap.registerPlugin(ScrollTrigger);
-
-      /* MOTION STABILITY PATCH v3 — iOS URL bar 무시 */
-      if (typeof ScrollTrigger !== "undefined" && ScrollTrigger.config) {
-        ScrollTrigger.config({
-          ignoreMobileResize: true,
-          autoRefreshEvents: "visibilitychange,DOMContentLoaded,load",
-        });
-      }
-
-      // Reveal animations
-      gsap.utils.toArray(".reveal").forEach((el, i) => {
-        gsap.to(el, {
-          opacity: 1,
-          y: 0,
-          duration: 0.8,
-          ease: "expo.out",
-          scrollTrigger: {
-            trigger: el,
-            start: "top 85%",
-            toggleActions: "play none none none",
-          },
-          delay: (i % 5) * 0.08,
-        });
+      // 스크롤 등장 효과
+      reveal(".reveal", {
+        start: 85,
+        duration: 0.8,
+        ease: "expo.out",
+        delay: (i) => (i % 5) * 0.08,
       });
 
       // CTA background video — 2초 후 재생
-      (() => {
-        const bg = document.getElementById("ctaBgLounge");
-        if (!bg) return;
-        const video = bg.querySelector("video");
-        if (!video) return;
-        let timer = null;
-        ScrollTrigger.create({
-          trigger: bg,
-          start: "top 80%",
-          end: "bottom 20%",
-          onEnter: () => {
-            timer = setTimeout(() => {
-              bg.classList.add("playing");
-              video.play().catch(() => {});
-            }, 2000);
-          },
-          onLeave: () => {
-            clearTimeout(timer);
-            bg.classList.remove("playing");
-            video.pause();
-          },
-          onEnterBack: () => {
-            timer = setTimeout(() => {
-              bg.classList.add("playing");
-              video.play().catch(() => {});
-            }, 2000);
-          },
-          onLeaveBack: () => {
-            clearTimeout(timer);
-            bg.classList.remove("playing");
-            video.pause();
-          },
-        });
-      })();
+      playInView(document.getElementById("ctaBgLounge"), { wait: 2000, start: 80, end: 20 });
     </script>
     <script>
       // Mission Flow — 각 비디오가 뷰포트 진입 후 2초 정지 → 재생
