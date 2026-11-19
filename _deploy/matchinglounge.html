@@ -4322,6 +4322,16 @@
       // CTA background video — 2초 후 재생
       playInView(document.getElementById("ctaBgLounge"), { wait: 2000, start: 80, end: 20 });
 
+      // 자격·단계 카드 영상: 화면에 들어오면 재생(PC 는 자격 3초·단계 1초 뒤), 나가면 멈춘다.
+      // 예전에 이 영역을 첫 화면에서 옮길 때 재생 코드가 따라오지 않아 사진만 보이던 것을 잇는다.
+      const mobileCards = matchMedia("(max-width: 768px)").matches;
+      document
+        .querySelectorAll("#qualifyGrid .qualify-card-media")
+        .forEach((el) => playInView(el, { wait: mobileCards ? 0 : 3000, start: 100, end: 0 }));
+      document
+        .querySelectorAll(".step-media")
+        .forEach((el) => playInView(el, { wait: mobileCards ? 0 : 1000, start: 100, end: 0 }));
+
       // ===== YouTube Data & Rendering =====
       const ytVideoIds = [
         "9pVRRU5Bahg",
