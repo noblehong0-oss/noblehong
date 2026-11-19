@@ -5401,7 +5401,11 @@ export default {
       return new Response(null, { status: 204, headers: cors });
     try {
       const response = await route(request, env);
-      return mergeHeaders(response, cors);
+      // 관리자 응답(상담 개인정보 포함)은 브라우저·중간 캐시에 남기지 않는다
+      const noStore = new URL(request.url).pathname.startsWith("/api/admin/")
+        ? { "Cache-Control": "private, no-store" }
+        : {};
+      return mergeHeaders(response, { ...cors, ...noStore });
     } catch (err) {
       return mergeHeaders(json({ error: "Uncaught exception" }, 500), cors);
     }
