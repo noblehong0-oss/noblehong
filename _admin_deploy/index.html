@@ -2546,7 +2546,7 @@
         }
       }
     </style>
-    <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
   </head>
 
   <body>
@@ -3283,14 +3283,20 @@
       };
 
       async function api(path, opts = {}) {
-        const res = await fetch(path, {
-          credentials: "same-origin",
-          ...opts,
-          headers: {
-            "Content-Type": "application/json",
-            ...(opts.headers || {}),
-          },
-        });
+        let res;
+        try {
+          res = await fetch(path, {
+            credentials: "same-origin",
+            ...opts,
+            headers: {
+              "Content-Type": "application/json",
+              ...(opts.headers || {}),
+            },
+          });
+        } catch (e) {
+          // 연결이 끊겨 fetch 자체가 실패해도 호출부가 실패 응답으로 처리하도록 같은 모양을 돌려준다
+          return { ok: false, status: 0, json: { error: "네트워크 오류" } };
+        }
         let json = {};
         try {
           json = await res.json();
@@ -4327,6 +4333,8 @@
         });
         attachOrderEdit(listEl, moduleKey);
         if (window.Sortable) {
+          // 같은 목록을 다시 그릴 때 이전 인스턴스가 남아 있으면 onEnd가 겹쳐 순서 저장이 두 번 나간다
+          Sortable.get(listEl)?.destroy();
           Sortable.create(listEl, {
             animation: 120,
             handle: ".card-grip",
@@ -4764,11 +4772,11 @@
         } else {
           try {
             blob = await convertToWebP(file);
+            // WebP로 인코딩하지 못하는 브라우저는 PNG를 돌려주므로 변환 실패로 보고 원본을 올린다
+            if (blob.type !== "image/webp")
+              throw new Error("webp encode unsupported");
             mime = "image/webp";
             filename = file.name.replace(/\.[^.]+$/, "") + ".webp";
-            console.log(
-              `[upload] WebP 변환: ${file.name} ${(file.size / 1024).toFixed(1)}KB → ${(blob.size / 1024).toFixed(1)}KB (${Math.round((blob.size / file.size) * 100)}%)`,
-            );
           } catch (e) {
             console.warn("[upload] WebP 변환 실패, 원본 사용", e);
             blob = file;
@@ -4796,7 +4804,7 @@
             alert("업로드 실패: " + (r.json.error || r.status));
           }
         };
-        reader.readAsDataURL(file);
+        reader.readAsDataURL(blob);
       }
 
       async function saveContent() {
