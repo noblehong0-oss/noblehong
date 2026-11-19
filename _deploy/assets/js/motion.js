@@ -6,6 +6,7 @@
  * reached(요소, start, 함수) — 요소 위쪽이 start% 지점에 닿으면(이미 지나갔어도) 함수를 한 번 부른다.
  * inView(요소, {start, end}, 콜백) — 요소 위쪽이 start% 위로, 아래쪽이 end% 아래로 걸친 동안 true.
  *   콜백 둘째 인자는 IntersectionObserver 항목이다(위에서 들어왔는지 boundingClientRect.top 으로 가린다).
+ * loopWhileVisible(요소, 프레임함수) — 매 프레임 그리는 효과(금가루 캔버스)를 그 요소가 화면에 보일 때만 돌린다.
  * playInView(상자, {wait, start, end}) — 구간에 들어오고 wait ms 뒤 상자 안 영상을 틀고(.playing), 나가면 멈춘다.
  */
 (() => {
@@ -80,6 +81,21 @@
     new IntersectionObserver(([e]) => onChange(e.isIntersecting, e), {
       rootMargin: `${-end}% 0px ${start - 100}% 0px`,
     }).observe(el);
+
+  window.loopWhileVisible = (el, frame) => {
+    let id = 0;
+    const tick = () => {
+      frame();
+      id = requestAnimationFrame(tick);
+    };
+    inView(el, {}, (on) => {
+      if (on && !id) id = requestAnimationFrame(tick);
+      else if (!on && id) {
+        cancelAnimationFrame(id);
+        id = 0;
+      }
+    });
+  };
 
   window.playInView = (box, { wait = 2000, start = 80, end = 20 } = {}) => {
     const video = box?.querySelector("video");

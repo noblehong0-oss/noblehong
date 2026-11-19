@@ -6928,9 +6928,9 @@
             o.update();
             o.draw();
           });
-          requestAnimationFrame(animate);
         }
-        animate();
+        // 화면에 보일 때만 그린다(화면 밖에서는 멈춰 CPU·배터리를 아낀다)
+        loopWhileVisible(canvas, animate);
       })();
 
       // ===== 프로그램 카드 슬라이더 =====

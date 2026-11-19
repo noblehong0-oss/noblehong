@@ -6217,9 +6217,9 @@
             o.update();
             o.draw();
           });
-          requestAnimationFrame(animate);
         }
-        animate();
+        // 화면에 보일 때만 그린다(화면 밖에서는 멈춰 CPU·배터리를 아낀다)
+        loopWhileVisible(canvas, animate);
       })();
 
       // Gold particles
@@ -6605,9 +6605,9 @@
             orb.update();
             orb.draw();
           });
-          requestAnimationFrame(animateDust);
         }
-        animateDust();
+        // 화면에 보일 때만 그린다(화면 밖에서는 멈춰 CPU·배터리를 아낀다)
+        loopWhileVisible(cvs, animateDust);
       })();
 
       /* ── GOLD DUST — CEO title badge particle wipe ─── */
@@ -6765,9 +6765,9 @@
             ct.fill();
             ct.restore();
           });
-          requestAnimationFrame(anim);
         }
-        anim();
+        // 화면에 보일 때만 그린다(화면 밖에서는 멈춰 CPU·배터리를 아낀다)
+        loopWhileVisible(cvs, anim);
       })();
     </script>
       <!-- GNB_ACTIVE_JS -->
