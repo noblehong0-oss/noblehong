@@ -527,29 +527,6 @@
         max-width: 600px;
         margin: 0 auto 56px;
       }
-      .ornament {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 16px;
-        padding: 40px 0;
-      }
-      .ornament-line {
-        width: 80px;
-        height: 1px;
-        background: linear-gradient(
-          90deg,
-          transparent,
-          var(--gold-light),
-          transparent
-        );
-      }
-      .ornament-diamond {
-        width: 8px;
-        height: 8px;
-        border: 1px solid var(--gold-light);
-        transform: rotate(45deg);
-      }
 
       /* ===== SECTION 1: 도입부 — 다크 프리미엄 ===== */
       .intro-section {
@@ -589,113 +566,12 @@
       }
 
       /* 뱃지 컨트롤 */
-      .consult-badges {
-        display: flex;
-        justify-content: center;
-        gap: 10px;
-        margin-bottom: 40px;
-        flex-wrap: wrap;
-      }
-      .consult-badge {
-        padding: 9px 22px;
-        border-radius: 999px;
-        font-size: 14px;
-        font-weight: 600;
-        cursor: pointer;
-        transition: all 0.3s;
-        border: 1px solid rgba(160, 128, 48, 0.25);
-        background: transparent;
-        color: var(--text-secondary);
-        letter-spacing: 0.5px;
-      }
-      .consult-badge:hover {
-        border-color: var(--gold-light);
-        color: var(--gold);
-      }
-      .consult-badge.active {
-        background: linear-gradient(135deg, var(--gold-light), var(--gold));
-        color: #fff;
-        border-color: var(--gold);
-        font-weight: 700;
-        box-shadow: 0 4px 12px rgba(160, 128, 48, 0.2);
-      }
 
       /* 카드 슬라이더 */
-      .consult-slider-wrap {
-        position: relative;
-        max-width: 760px;
-        margin: 0 auto;
-      }
-      .consult-card-viewport {
-        position: relative;
-        overflow: hidden;
-        border-radius: 20px;
-      }
 
       /* 대형 카드 */
-      .consult-card {
-        position: absolute;
-        top: 0;
-        left: 0;
-        right: 0;
-        border-radius: 20px;
-        padding: 48px 56px;
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 40px;
-        align-items: center;
-        opacity: 0;
-        pointer-events: none;
-        overflow: hidden;
-      }
-      .consult-card.active {
-        position: relative;
-        opacity: 1;
-        pointer-events: auto;
-      }
       /* 골드 보더 */
-      .consult-card::before {
-        content: "";
-        position: absolute;
-        inset: 0;
-        border-radius: 20px;
-        padding: 1px;
-        background: linear-gradient(
-          160deg,
-          rgba(203, 155, 81, 0.4),
-          rgba(203, 155, 81, 0.08),
-          rgba(203, 155, 81, 0.25)
-        );
-        -webkit-mask:
-          linear-gradient(#fff 0 0) content-box,
-          linear-gradient(#fff 0 0);
-        -webkit-mask-composite: xor;
-        mask-composite: exclude;
-        pointer-events: none;
-      }
       /* 빛 반사 */
-      .consult-card::after {
-        content: "";
-        position: absolute;
-        top: -50%;
-        left: -100%;
-        width: 60%;
-        height: 200%;
-        background: linear-gradient(
-          90deg,
-          transparent,
-          rgba(255, 255, 255, 0.12),
-          transparent
-        );
-        transform: skewX(-20deg);
-        opacity: 0;
-        transition: none;
-        pointer-events: none;
-        z-index: 2;
-      }
-      .consult-card:hover::after {
-        animation: cardReflect 0.7s ease-out forwards;
-      }
       @keyframes cardReflect {
         0% {
           left: -60%;
@@ -735,118 +611,17 @@
       }
 
       /* 좌측: 세그먼트 정보 */
-      .cc-left {
-        position: relative;
-        z-index: 1;
-      }
-      .cc-brand {
-        font-family: "Cormorant Garamond", serif;
-        font-size: 12px;
-        letter-spacing: 4px;
-        text-transform: uppercase;
-        opacity: 0.45;
-        margin-bottom: 20px;
-      }
-      .cc-tier-en {
-        font-family: "Cormorant Garamond", serif;
-        font-size: 14px;
-        font-weight: 600;
-        letter-spacing: 5px;
-        text-transform: uppercase;
-        opacity: 0.55;
-        margin-bottom: 4px;
-      }
-      .cc-tier-ko {
-        font-size: 36px;
-        font-weight: 800;
-        margin-bottom: 24px;
-        line-height: 1.2;
-        text-shadow:
-          -1px -1px 1px rgba(255, 255, 255, 0.1),
-          1px 1px 2px rgba(0, 0, 0, 0.3);
-      }
       [data-seg="elite"] .cc-tier-ko {
         color: #3d3526;
         text-shadow: none;
       }
-      .cc-divider {
-        width: 48px;
-        height: 1px;
-        margin-bottom: 24px;
-        background: linear-gradient(
-          90deg,
-          rgba(203, 155, 81, 0.6),
-          rgba(203, 155, 81, 0.1)
-        );
-      }
       [data-seg="elite"] .cc-divider {
         background: linear-gradient(90deg, rgba(61, 53, 38, 0.3), transparent);
       }
-      .cc-desc {
-        font-size: 15px;
-        line-height: 1.8;
-        opacity: 0.75;
-        margin-bottom: 24px;
-      }
-      .cc-cta {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        padding: 12px 28px;
-        border-radius: 4px;
-        font-size: 14px;
-        font-weight: 600;
-        letter-spacing: 0.5px;
-        text-decoration: none;
-        transition: all 0.3s;
-        background: linear-gradient(135deg, var(--gold), var(--gold-light));
-        color: #fff;
-      }
-      .cc-cta:hover {
-        filter: brightness(1.15);
-        transform: translateY(-2px);
-        box-shadow: 0 8px 24px rgba(160, 128, 48, 0.3);
-      }
 
       /* 우측: 대상 조건 + 특징 */
-      .cc-right {
-        position: relative;
-        z-index: 1;
-      }
-      .cc-features-title {
-        font-family: "Cormorant Garamond", serif;
-        font-size: 12px;
-        font-weight: 600;
-        letter-spacing: 4px;
-        text-transform: uppercase;
-        opacity: 0.4;
-        margin-bottom: 16px;
-      }
-      .cc-features {
-        list-style: none;
-      }
-      .cc-features li {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        padding: 10px 0;
-        font-size: 15px;
-        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-      }
       [data-seg="elite"] .cc-features li {
         border-color: rgba(61, 53, 38, 0.08);
-      }
-      .cc-features li .ck {
-        width: 20px;
-        height: 20px;
-        border-radius: 50%;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 12px;
-        flex-shrink: 0;
-        background: rgba(255, 255, 255, 0.08);
-        color: rgba(255, 255, 255, 0.7);
       }
       [data-seg="elite"] .cc-features li .ck {
         background: rgba(61, 53, 38, 0.08);
@@ -889,51 +664,6 @@
       }
 
       /* 좌우 화살표 */
-      .consult-nav {
-        position: absolute;
-        top: 50%;
-        transform: translateY(-50%);
-        width: 44px;
-        height: 44px;
-        border-radius: 50%;
-        border: 1px solid var(--border-gold);
-        background: rgba(255, 255, 255, 0.9);
-        backdrop-filter: blur(8px);
-        color: var(--gold);
-        font-size: 24px;
-        cursor: pointer;
-        transition: all 0.3s;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        z-index: 5;
-      }
-      .consult-nav:hover {
-        background: var(--gold);
-        color: #fff;
-        border-color: var(--gold);
-      }
-      .consult-nav-prev {
-        left: -56px;
-      }
-      .consult-nav-next {
-        right: -56px;
-      }
-      @media (max-width: 960px) {
-        .consult-card {
-          grid-template-columns: 1fr;
-          padding: 32px 24px;
-        }
-        .consult-nav-prev {
-          left: 8px;
-        }
-        .consult-nav-next {
-          right: 8px;
-        }
-        .consult-nav {
-          background: rgba(255, 255, 255, 0.95);
-        }
-      }
 
       /* ===== SECTION 2: 세그먼트 탭 네비게이션 ===== */
       .segment-nav-wrap {
@@ -1446,10 +1176,6 @@
 
       /* ===== RESPONSIVE ===== */
       @media (max-width: 960px) {
-        .intro-grid {
-          grid-template-columns: 1fr;
-          gap: 48px;
-        }
         .seg-hero {
           grid-template-columns: 1fr;
         }
@@ -1875,22 +1601,6 @@
       }
 
       /* placeholder image */
-      .img-placeholder {
-        width: 100%;
-        height: 100%;
-        background: linear-gradient(
-          135deg,
-          #d4c5a0 0%,
-          #b8a880 50%,
-          #9e9070 100%
-        );
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 13px;
-        color: rgba(255, 255, 255, 0.6);
-        letter-spacing: 1px;
-      }
 
       /* ===== BOTTOM INQUIRY BAR (Espresso + Gold Frame) ===== */
       .bottom-inquiry-bar {

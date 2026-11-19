@@ -217,51 +217,6 @@
       }
 
       /* ===== PAGE HEADER ===== */
-      .page-header {
-        padding-top: 88px;
-        background: var(--surface-warm);
-        text-align: center;
-        padding-bottom: 0;
-      }
-      .page-header-inner {
-        max-width: 900px;
-        margin: 0 auto;
-        padding: 64px 40px 0;
-      }
-      .page-header-eyebrow {
-        font-family: "Cormorant Garamond", serif;
-        font-size: 14px;
-        font-weight: 500;
-        letter-spacing: 4px;
-        text-transform: uppercase;
-        color: #6c5020;
-        margin-bottom: 16px;
-      }
-      .page-header h1 {
-        font-size: 36px;
-        font-weight: 300;
-        letter-spacing: 2px;
-        color: var(--text);
-        line-height: 1.4;
-      }
-      .page-header h1 strong {
-        font-weight: 700;
-        background: linear-gradient(
-          135deg,
-          var(--gold-dark),
-          var(--gold),
-          var(--gold-light)
-        );
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
-        background-clip: text;
-      }
-      .page-header-sub {
-        margin-top: 16px;
-        font-size: 15px;
-        color: var(--text-muted);
-        letter-spacing: 0.3px;
-      }
 
       /* ===== HERO ABOUT — Parallax Portrait (dark cinematic) ===== */
       .hero-about {
@@ -789,11 +744,6 @@
       }
 
       /* ===== MEDIA GRID ===== */
-      .media-grid {
-        display: grid;
-        grid-template-columns: repeat(4, 1fr);
-        gap: 20px;
-      }
       .media-card {
         border-radius: 8px;
         overflow: hidden;
@@ -996,11 +946,6 @@
         height: 100%;
         border: 0;
       }
-      .map-placeholder {
-        font-size: 14px;
-        color: var(--text-muted);
-        letter-spacing: 0.5px;
-      }
 
       .office-gallery {
         display: grid;
@@ -1088,9 +1033,6 @@
 
       /* ===== RESPONSIVE ===== */
       @media (max-width: 960px) {
-        .media-grid {
-          grid-template-columns: repeat(2, 1fr);
-        }
         .directions-info {
           grid-template-columns: 1fr;
         }
@@ -1115,10 +1057,6 @@
         }
       }
       @media (max-width: 600px) {
-        .media-grid {
-          grid-template-columns: 1fr 1fr;
-          gap: 12px;
-        }
         .tab-label {
           padding: 14px 12px;
           font-size: 13px;

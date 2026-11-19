@@ -180,16 +180,6 @@
       }
 
       /* MOTION STABILITY PATCH v3 — 카운터 흔들림 방지 */
-      .stat-num,
-      .ceo-stat-num,
-      .stat-num-glow {
-        font-variant-numeric: tabular-nums;
-        text-align: center;
-      }
-      .stat-item,
-      .ceo-stat-item {
-        contain: layout style;
-      }
       /* ===== END MOTION STABILITY PATCH v3 ===== */
 
       /* HERO MOBILE PATCH v4 — CTA 버튼 + 한글 고아텍스트 방지 */
@@ -205,35 +195,6 @@
       }
 
       @media (max-width: 768px) {
-        .hero-cta-group,
-        .page-hero-cta-group {
-          flex-direction: column;
-          align-items: stretch;
-          gap: 10px;
-          padding: 0 24px;
-          max-width: 360px;
-          margin-left: auto;
-          margin-right: auto;
-        }
-        .hero-cta-group .btn,
-        .page-hero-cta-group .btn,
-        .hero-cta-group a,
-        .page-hero-cta-group a {
-          width: 100%;
-          padding: 14px 18px !important;
-          font-size: 15px !important;
-          font-weight: 600 !important;
-          letter-spacing: 0 !important;
-          justify-content: center;
-          gap: 6px;
-          min-height: 48px;
-          white-space: nowrap;
-        }
-        .hero-cta-group svg,
-        .page-hero-cta-group svg {
-          width: 18px;
-          height: 18px;
-        }
         .hero-sub,
         .page-hero p {
           font-size: 14px !important;
@@ -275,34 +236,9 @@
         }
 
         /* SplitText chars — stagger 무력화 (한 번에 페이드) */
-        .svc-line1 .char,
-        .svc-line2 .char,
-        .char {
-          transform: none !important;
-          opacity: 1 !important;
-        }
 
         /* 2) 카운터 width 잠금 */
-        .stat-num,
-        .ceo-stat-num,
-        .stat-num-glow {
-          display: inline-block !important;
-          min-width: 4em;
-          text-align: center !important;
-          font-variant-numeric: tabular-nums !important;
-          contain: layout style;
-        }
         /* stat-num은 block로 부모에 width 100% — 자식 inline-block 처럼 동작 */
-        .stat-num {
-          display: block !important;
-          min-width: 0;
-          width: 100%;
-        }
-        .ceo-stat-num {
-          display: block !important;
-          min-width: 0;
-          width: 100%;
-        }
 
         /* 3) 고정 요소 GPU layer 강제 (스크롤 시 repaint 최소화) */
         .gnb,
@@ -324,11 +260,6 @@
         }
 
         /* 5) 카운팅 섹션 컨테이너에 paint 격리 */
-        .stats-grid,
-        .ceo-stats-bar,
-        .chart-section {
-          contain: layout style paint;
-        }
       }
       /* ===== END MOTION ANTI-SHAKE PATCH v6 ===== */
 
@@ -396,17 +327,6 @@
           line-height: 1.6 !important;
           padding: 0 12px;
         }
-        .stat-label {
-          font-size: 14px !important;
-        }
-        .stat-sub,
-        .stat-note {
-          font-size: 12px !important;
-        }
-        .ceo-stat-label {
-          font-size: 11px !important;
-          line-height: 1.3 !important;
-        }
         /* why-noble 카드 모바일에서 1열로 (가로 영역 확보) */
         section#whyNoble
           > div
@@ -424,88 +344,8 @@
       /* LAYOUT REFINE v8 — CEO 재배치 + events 슬라이드 + CTA 버튼 모바일 */
       @media (max-width: 768px) {
         /* 1) CEO 프로필 모바일 — 이미지+상단정보 가로분할, bio 이하 풀폭 */
-        .ceo-top {
-          display: grid !important;
-          grid-template-columns: 120px 1fr !important;
-          grid-template-areas:
-            "img badge"
-            "img quote"
-            "img name"
-            "img role"
-            "bio bio"
-            "note note"
-            "stats stats" !important;
-          column-gap: 14px !important;
-          row-gap: 6px !important;
-          align-items: start !important;
-        }
-        .ceo-content {
-          display: contents !important;
-        }
-        .ceo-image-wrap {
-          grid-area: img;
-          align-self: start;
-        }
-        .ceo-title-badge {
-          grid-area: badge;
-          align-self: end;
-          margin-bottom: 0 !important;
-        }
-        .ceo-quote {
-          grid-area: quote;
-        }
-        .ceo-name {
-          grid-area: name;
-        }
-        .ceo-role {
-          grid-area: role;
-          align-self: start;
-        }
-        .ceo-bio {
-          grid-area: bio;
-          margin-top: 18px !important;
-        }
-        .ceo-meaning-note {
-          grid-area: note;
-        }
-        .ceo-stats-bar {
-          grid-area: stats;
-          margin-top: 12px !important;
-        }
 
         /* 2) events-grid 모바일 horizontal scroll snap */
-        .events-grid {
-          display: flex !important;
-          grid-template-columns: none !important;
-          overflow-x: auto;
-          overflow-y: hidden;
-          scroll-snap-type: x mandatory;
-          gap: 12px !important;
-          padding: 4px 16px 12px !important;
-          margin: 0 -16px !important;
-          -webkit-overflow-scrolling: touch;
-          scrollbar-width: none;
-        }
-        .events-grid::-webkit-scrollbar {
-          display: none;
-        }
-        .events-grid > .event-card {
-          flex: 0 0 240px;
-          min-width: 240px;
-          scroll-snap-align: start;
-          padding: 32px 24px !important;
-        }
-        .events-grid > .event-card .event-icon svg,
-        .events-grid > .event-card .event-icon img {
-          width: 48px !important;
-          height: 48px !important;
-        }
-        .events-grid > .event-card .event-name {
-          font-size: 15px !important;
-        }
-        .events-grid > .event-card .event-desc {
-          font-size: 12px !important;
-        }
 
         /* 3) CTA 버튼 모바일 — hero 패턴과 통일 */
         .cta-buttons {
@@ -547,73 +387,7 @@
       /* ===== END LAYOUT REFINE v8 ===== */
 
       /* LAYOUT v9 — CEO meaning heading + events-header 모바일 */
-      .ceo-meaning-heading {
-        font-size: 14px;
-        font-weight: 700;
-        color: var(--gold-dark);
-        margin: 18px 0 6px;
-        letter-spacing: -0.2px;
-        word-break: keep-all;
-        position: relative;
-        padding-left: 12px;
-      }
-      .ceo-meaning-heading::before {
-        content: "";
-        position: absolute;
-        left: 0;
-        top: 4px;
-        bottom: 4px;
-        width: 3px;
-        background: linear-gradient(
-          180deg,
-          var(--gold-light),
-          var(--gold-dark)
-        );
-        border-radius: 2px;
-      }
 
-      @media (max-width: 768px) {
-        /* CEO meaning heading 풀폭 */
-        .ceo-meaning-heading {
-          grid-column: 1 / -1;
-          font-size: 13px !important;
-          margin: 14px 0 6px !important;
-        }
-
-        /* events-header 모바일 — column stack */
-        .events-header {
-          flex-direction: column !important;
-          align-items: center !important;
-          gap: 14px !important;
-          text-align: center;
-        }
-        .events-header > div:first-child {
-          width: 100%;
-        }
-        .events-title-wrap {
-          justify-content: center;
-        }
-        .events-title-wrap #eventsTitle,
-        .events-title-wrap .qualify-title {
-          font-size: 22px !important;
-          white-space: nowrap;
-        }
-        .events-title-wrap .ceo-title-badge-line {
-          flex: 0 0 24px;
-          max-width: 24px;
-        }
-        .events-header-right {
-          width: 100%;
-          text-align: center;
-        }
-        .events-header-right a {
-          display: inline-block;
-          padding: 10px 14px;
-          font-size: 14px !important;
-          min-height: 44px;
-          line-height: 24px;
-        }
-      }
       /* ===== END LAYOUT v9 ===== */
 
       /* FOOTER MOBILE v10 — 링크 vertical 위, 브랜드 아래 */

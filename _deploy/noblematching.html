@@ -764,88 +764,8 @@
       }
 
       /* 오너먼트 */
-      .ornament {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 16px;
-        padding: 40px 0;
-      }
-      .ornament-line {
-        width: 80px;
-        height: 1px;
-        background: linear-gradient(
-          90deg,
-          transparent,
-          var(--gold-light),
-          transparent
-        );
-      }
-      .ornament-diamond {
-        width: 8px;
-        height: 8px;
-        border: 1px solid var(--gold-light);
-        transform: rotate(45deg);
-      }
 
       /* ===== SECTION 1: 왜 노블홍인가 — 10대 강점 ===== */
-      .strengths-grid {
-        display: grid;
-        grid-template-columns: repeat(5, 1fr);
-        gap: 20px;
-      }
-      .strength-card {
-        background: var(--surface);
-        border: 1px solid var(--border);
-        border-radius: 12px;
-        padding: 32px 20px;
-        text-align: center;
-        transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
-        position: relative;
-        overflow: hidden;
-      }
-      .strength-card::before {
-        content: "";
-        position: absolute;
-        top: 0;
-        left: 0;
-        right: 0;
-        height: 3px;
-        background: linear-gradient(90deg, var(--gold), var(--gold-light));
-        opacity: 0;
-        transition: opacity 0.4s;
-      }
-      .strength-card:hover {
-        transform: translateY(-6px);
-        box-shadow: 0 16px 48px rgba(160, 128, 48, 0.08);
-        border-color: var(--border-gold);
-      }
-      .strength-card:hover::before {
-        opacity: 1;
-      }
-      .strength-icon {
-        width: 52px;
-        height: 52px;
-        margin: 0 auto 16px;
-        border-radius: 50%;
-        background: linear-gradient(
-          135deg,
-          var(--gold-bg),
-          rgba(160, 128, 48, 0.08)
-        );
-        display: flex;
-        align-items: center;
-        justify-content: center;
-      }
-      .strength-icon svg {
-        width: 24px;
-        height: 24px;
-        stroke: var(--gold);
-        fill: none;
-        stroke-width: 1.5;
-        stroke-linecap: round;
-        stroke-linejoin: round;
-      }
       .strength-num {
         font-size: 12px;
         font-weight: 600;
@@ -858,11 +778,6 @@
         font-weight: 700;
         margin-bottom: 8px;
         line-height: 1.4;
-      }
-      .strength-text {
-        font-size: 13px;
-        color: var(--text-secondary);
-        line-height: 1.6;
       }
 
       /* ===== 풀섹션 강점 ===== */
@@ -954,25 +869,6 @@
         height: 100%;
         object-fit: cover;
         display: block;
-      }
-      .strength-img--books {
-        aspect-ratio: auto;
-        background: linear-gradient(135deg, #f8f6f0, #f0ece4);
-        display: flex;
-        gap: 24px;
-        align-items: center;
-        justify-content: center;
-        padding: 40px;
-      }
-      .strength-img--books img {
-        width: auto;
-        height: 300px;
-        border-radius: 8px;
-        box-shadow: 0 12px 40px rgba(0, 0, 0, 0.15);
-        transition: transform 0.4s;
-      }
-      .strength-img--books img:hover {
-        transform: translateY(-6px) rotate(-1deg);
       }
       .strength-content {
         flex: 1;
@@ -1316,15 +1212,6 @@
         font-size: 14px;
         color: #8c8070;
         line-height: 1.6;
-      }
-      .promo-plus {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 32px;
-        color: var(--gold-dark);
-        font-weight: 300;
-        align-self: center;
       }
 
       /* 프로모션 데이터 시각화 */
@@ -2192,18 +2079,6 @@
         text-transform: uppercase;
         opacity: 0.45;
         margin-bottom: 20px;
-      }
-      .pc-emblem {
-        width: 56px;
-        height: 56px;
-        border-radius: 50%;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 22px;
-        margin-bottom: 20px;
-        background: rgba(255, 255, 255, 0.08);
-        border: 1px solid rgba(255, 255, 255, 0.1);
       }
       [data-tier="modern"] .pc-emblem {
         background: rgba(61, 53, 38, 0.08);
@@ -3417,9 +3292,6 @@
         .promo-grid {
           grid-template-columns: 1fr !important;
           gap: 16px !important;
-        }
-        .promo-plus {
-          display: none !important;
         }
         .promo-data {
           grid-template-columns: 1fr !important;
