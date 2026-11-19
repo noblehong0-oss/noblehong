@@ -3,11 +3,14 @@
  * fadeIn(요소, 설정) — 바로 나타낸다. 끝 상태는 GSAP 인라인 스타일처럼 애니메이션 층에 남긴다(fill: both).
  *   그래서 기존 CSS hover 이동과의 우선순위가 GSAP 때와 같다. 같은 요소에 다시 부르면 처음부터 다시 한다.
  * reveal(대상, 설정) — 요소 위쪽이 화면 위에서 start% 지점에 닿으면 fadeIn 한다(한 번).
+ * reached(요소, start, 함수) — 요소 위쪽이 start% 지점에 닿으면(이미 지나갔어도) 함수를 한 번 부른다.
  * inView(요소, {start, end}, 콜백) — 요소 위쪽이 start% 위로, 아래쪽이 end% 아래로 걸친 동안 true.
+ *   콜백 둘째 인자는 IntersectionObserver 항목이다(위에서 들어왔는지 boundingClientRect.top 으로 가린다).
  * playInView(상자, {wait, start, end}) — 구간에 들어오고 wait ms 뒤 상자 안 영상을 틀고(.playing), 나가면 멈춘다.
  */
 (() => {
   const EASE = {
+    "power2.in": "cubic-bezier(.32,0,.67,0)",
     "power2.out": "cubic-bezier(.33,1,.68,1)",
     "power3.out": "cubic-bezier(.22,1,.36,1)",
     "expo.out": "cubic-bezier(.16,1,.3,1)",
@@ -47,29 +50,34 @@
     (watchers[start] ??= new IntersectionObserver(
       (entries, io) => {
         for (const e of entries) {
-          // 아직 기준선 아래에 있으면 기다린다. 이미 위로 지나간 요소는 바로 나타낸다.
+          // 아직 기준선 아래에 있으면 기다린다. 이미 위로 지나간 요소는 바로 실행한다.
           if (!e.isIntersecting && e.boundingClientRect.top > 0) continue;
           io.unobserve(e.target);
-          for (const el of e.target._revealKids) el._reveal.play();
-          e.target._revealKids.clear();
+          const fns = e.target._onReach;
+          e.target._onReach = new Set();
+          fns.forEach((fn) => fn());
         }
       },
       { rootMargin: `0px 0px ${start - 100}% 0px` },
     ));
+  window.reached = (el, start, fn) => {
+    (el._onReach ??= new Set()).add(fn);
+    watch(start).unobserve(el);
+    watch(start).observe(el);
+  };
 
   window.reveal = (targets, { start = 92, delay = 0, ...opts } = {}) => {
     const els = typeof targets === "string" ? document.querySelectorAll(targets) : targets;
     els.forEach((el, i) => {
-      fadeIn(el, { ...opts, delay: typeof delay === "function" ? delay(i) : delay }).pause();
-      const box = clipBox(el);
-      (box._revealKids ??= new Set()).add(el);
-      watch(start).unobserve(box);
-      watch(start).observe(box);
+      const anim = fadeIn(el, { ...opts, delay: typeof delay === "function" ? delay(i) : delay });
+      anim.pause();
+      // 다시 걸린 요소는 앞선 애니메이션을 틀지 않는다(맞춤컨설팅 탭 전환)
+      reached(clipBox(el), start, () => el._reveal === anim && anim.play());
     });
   };
 
   window.inView = (el, { start = 100, end = 0 } = {}, onChange) =>
-    new IntersectionObserver(([e]) => onChange(e.isIntersecting), {
+    new IntersectionObserver(([e]) => onChange(e.isIntersecting, e), {
       rootMargin: `${-end}% 0px ${start - 100}% 0px`,
     }).observe(el);
 

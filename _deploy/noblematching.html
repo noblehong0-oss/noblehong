@@ -59,8 +59,7 @@
       href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400&display=swap"
       rel="stylesheet"
     />
-    <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
+    <script src="assets/js/motion.js"></script>
     <style>
       :root {
         --bg: #fffefb;
@@ -6473,31 +6472,12 @@
           .classList.toggle("scrolled", window.scrollY > 60);
       });
 
-      // GSAP Scroll Animations
-      gsap.registerPlugin(ScrollTrigger);
-
-      /* MOTION STABILITY PATCH v3 — iOS URL bar 무시 */
-      if (typeof ScrollTrigger !== "undefined" && ScrollTrigger.config) {
-        ScrollTrigger.config({
-          ignoreMobileResize: true,
-          autoRefreshEvents: "visibilitychange,DOMContentLoaded,load",
-        });
-      }
-
-      // Reveal animations
-      gsap.utils.toArray(".reveal").forEach((el, i) => {
-        gsap.to(el, {
-          opacity: 1,
-          y: 0,
-          duration: 0.8,
-          ease: "expo.out",
-          scrollTrigger: {
-            trigger: el,
-            start: "top 85%",
-            toggleActions: "play none none none",
-          },
-          delay: (i % 5) * 0.08,
-        });
+      // 스크롤 등장 효과
+      reveal(".reveal", {
+        start: 85,
+        duration: 0.8,
+        ease: "expo.out",
+        delay: (i) => (i % 5) * 0.08,
       });
 
       // Process step — 데스크톱: 3초 자동롤링 + 클릭, 모바일: 슬라이드 ↔ progress bar 동기화
@@ -6618,51 +6598,16 @@
       })();
 
       // CTA background video — 2초 후 재생
-      (() => {
-        const bg = document.getElementById("ctaBgMatch");
-        if (!bg) return;
-        const video = bg.querySelector("video");
-        if (!video) return;
-        let timer = null;
-        ScrollTrigger.create({
-          trigger: bg,
-          start: "top 80%",
-          end: "bottom 20%",
-          onEnter: () => {
-            timer = setTimeout(() => {
-              bg.classList.add("playing");
-              video.play().catch(() => {});
-            }, 2000);
-          },
-          onLeave: () => {
-            clearTimeout(timer);
-            bg.classList.remove("playing");
-            video.pause();
-          },
-          onEnterBack: () => {
-            timer = setTimeout(() => {
-              bg.classList.add("playing");
-              video.play().catch(() => {});
-            }, 2000);
-          },
-          onLeaveBack: () => {
-            clearTimeout(timer);
-            bg.classList.remove("playing");
-            video.pause();
-          },
-        });
-      })();
+      playInView(document.getElementById("ctaBgMatch"), { wait: 2000, start: 80, end: 20 });
 
       // Bar chart animation
-      ScrollTrigger.create({
-        trigger: ".promo-data-chart",
-        start: "top 80%",
-        onEnter: () => {
+      inView(document.querySelector(".promo-data-chart"), { start: 80 }, (on, e) => {
+        // GSAP onEnter 처럼 위에서 아래로 들어올 때만 실행한다
+        if (!on || e.boundingClientRect.top <= 0) return;
           document.querySelectorAll(".promo-bar-fill").forEach((bar) => {
             bar.style.width = bar.dataset.width + "%";
           });
-        },
-      });
+        });
 
       // Hero counter animation
       document.querySelectorAll(".hero-counter").forEach((num) => {
@@ -6699,44 +6644,26 @@
         const video = wrap.querySelector("video");
         if (!video) return;
         let timer = null;
-        ScrollTrigger.create({
-          trigger: wrap,
-          start: "top 80%",
-          end: "bottom 20%",
-          onEnter: () => {
+        inView(wrap, { start: 80, end: 20 }, (on) => {
+          if (on) {
             timer = setTimeout(() => {
               video.style.opacity = "1";
               wrap.querySelector("img").style.opacity = "0";
               video.play().catch(() => {});
             }, 2000);
-          },
-          onLeave: () => {
+          } else {
             clearTimeout(timer);
             video.style.opacity = "0";
             wrap.querySelector("img").style.opacity = "1";
             video.pause();
-          },
-          onEnterBack: () => {
-            timer = setTimeout(() => {
-              video.style.opacity = "1";
-              wrap.querySelector("img").style.opacity = "0";
-              video.play().catch(() => {});
-            }, 2000);
-          },
-          onLeaveBack: () => {
-            clearTimeout(timer);
-            video.style.opacity = "0";
-            wrap.querySelector("img").style.opacity = "1";
-            video.pause();
-          },
+          }
         });
       })();
 
       // Strength counter animation
-      ScrollTrigger.create({
-        trigger: ".strength-counter",
-        start: "top 85%",
-        onEnter: () => {
+      inView(document.querySelector(".strength-counter"), { start: 85 }, (on, e) => {
+        // GSAP onEnter 처럼 위에서 아래로 들어올 때만 실행한다
+        if (!on || e.boundingClientRect.top <= 0) return;
           document.querySelectorAll(".strength-counter").forEach((num) => {
             const target = parseInt(num.dataset.target);
             const suffix = num.dataset.suffix || "";
@@ -6751,18 +6678,14 @@
             };
             requestAnimationFrame(animate);
           });
-        },
-      });
+        });
 
       // Why Noble Hong — E-style counter
       document.querySelectorAll(".why-block-num").forEach((el) => {
         const target = parseInt(el.dataset.target);
         const suffix = el.dataset.suffix || "";
         const glowEl = el.querySelector(".why-block-glow");
-        ScrollTrigger.create({
-          trigger: el,
-          start: "top 85%",
-          onEnter: () => {
+        reached(el, 85, () => {
             const start = performance.now();
             const duration = 3000;
             const animate = (now) => {
@@ -6777,9 +6700,7 @@
               if (p < 1) requestAnimationFrame(animate);
             };
             requestAnimationFrame(animate);
-          },
-          once: true,
-        });
+          });
       });
 
       // Manager video — 2초 후 재생
@@ -6789,36 +6710,19 @@
         const video = wrap.querySelector("video");
         if (!video) return;
         let timer = null;
-        ScrollTrigger.create({
-          trigger: wrap,
-          start: "top 80%",
-          end: "bottom 20%",
-          onEnter: () => {
+        inView(wrap, { start: 80, end: 20 }, (on) => {
+          if (on) {
             timer = setTimeout(() => {
               video.style.opacity = "1";
               wrap.querySelector("img").style.opacity = "0";
               video.play().catch(() => {});
             }, 2000);
-          },
-          onLeave: () => {
+          } else {
             clearTimeout(timer);
             video.style.opacity = "0";
             wrap.querySelector("img").style.opacity = "1";
             video.pause();
-          },
-          onEnterBack: () => {
-            timer = setTimeout(() => {
-              video.style.opacity = "1";
-              wrap.querySelector("img").style.opacity = "0";
-              video.play().catch(() => {});
-            }, 2000);
-          },
-          onLeaveBack: () => {
-            clearTimeout(timer);
-            video.style.opacity = "0";
-            wrap.querySelector("img").style.opacity = "1";
-            video.pause();
-          },
+          }
         });
       })();
 
@@ -6838,10 +6742,9 @@
       });
 
       // Counter animation
-      ScrollTrigger.create({
-        trigger: ".promo-data-stat",
-        start: "top 85%",
-        onEnter: () => {
+      inView(document.querySelector(".promo-data-stat"), { start: 85 }, (on, e) => {
+        // GSAP onEnter 처럼 위에서 아래로 들어올 때만 실행한다
+        if (!on || e.boundingClientRect.top <= 0) return;
           document.querySelectorAll(".promo-data-stat-num").forEach((num) => {
             const target = parseInt(num.dataset.target);
             const suffix = num.dataset.suffix || "";
@@ -6856,8 +6759,7 @@
             };
             requestAnimationFrame(animate);
           });
-        },
-      });
+        });
 
       // ===== 프리미엄 카드 금가루 텍스트 와이프 =====
       (() => {
@@ -7085,33 +6987,26 @@
 
           inCard.classList.add("active");
           outCard.style.position = "absolute";
-          gsap.to(outCard, {
-            opacity: 0,
-            x: -40 * dir,
+          // 나가는 카드: 끝나면 비활성으로 돌린다(비활성 카드는 CSS 가 opacity 0 으로 숨긴다)
+          fadeIn(outCard, {
+            to: { opacity: 0, transform: `translateX(${-40 * dir}px)` },
             duration: 0.3,
             ease: "power2.in",
-            onComplete: () => {
-              outCard.classList.remove("active");
-              outCard.style.position = "";
-              gsap.set(outCard, { x: 0 });
-            },
-          });
+          }).onfinish = () => {
+            outCard.classList.remove("active");
+            outCard.style.position = "";
+            outCard._reveal.cancel();
+          };
 
-          gsap.fromTo(
-            inCard,
-            { opacity: 0, x: 40 * dir },
-            {
-              opacity: 1,
-              x: 0,
-              duration: 0.35,
-              ease: "power2.out",
-              delay: 0.05,
-              onComplete: () => {
-                vp.style.minHeight = "";
-                animating = false;
-              },
-            },
-          );
+          fadeIn(inCard, {
+            from: { opacity: 0, transform: `translateX(${40 * dir}px)` },
+            duration: 0.35,
+            ease: "power2.out",
+            delay: 0.05,
+          }).onfinish = () => {
+            vp.style.minHeight = "";
+            animating = false;
+          };
           current = idx;
         }
 

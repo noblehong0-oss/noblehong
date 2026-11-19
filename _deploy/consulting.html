@@ -59,8 +59,7 @@
       href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400&display=swap"
       rel="stylesheet"
     />
-    <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
+    <script src="assets/js/motion.js"></script>
     <style>
       :root {
         --bg: #fffefb;
@@ -4299,43 +4298,15 @@
       window.addEventListener("load", activateHashTab);
       window.addEventListener("hashchange", activateHashTab);
 
-      // GSAP reveal animations — 탭을 바꿀 때마다 다시 걸므로 앞서 건 애니메이션은 지워 쌓이지 않게 한다
+      // 스크롤 등장 효과 — 탭을 바꿀 때마다 활성 패널의 요소를 처음부터 다시 나타낸다
       function initRevealAnimations() {
-        gsap.utils.toArray(".reveal").forEach((el) => {
-          if (
-            el.closest(".segment-panel") &&
-            !el.closest(".segment-panel.active")
-          )
-            return;
-
-          el._reveal?.scrollTrigger?.kill();
-          el._reveal?.kill();
-          el._reveal = gsap.fromTo(
-            el,
-            { opacity: 0, y: 32 },
-            {
-              opacity: 1,
-              y: 0,
-              duration: 0.8,
-              ease: "power2.out",
-              scrollTrigger: {
-                trigger: el,
-                start: "top 85%",
-                once: true,
-              },
-            },
-          );
-        });
-      }
-
-      // Init
-      gsap.registerPlugin(ScrollTrigger);
-
-      /* MOTION STABILITY PATCH v3 — iOS URL bar 무시 */
-      if (typeof ScrollTrigger !== "undefined" && ScrollTrigger.config) {
-        ScrollTrigger.config({
-          ignoreMobileResize: true,
-          autoRefreshEvents: "visibilitychange,DOMContentLoaded,load",
+        const els = [...document.querySelectorAll(".reveal")].filter(
+          (el) => !el.closest(".segment-panel") || el.closest(".segment-panel.active"),
+        );
+        reveal(els, {
+          start: 85,
+          duration: 0.8,
+          from: { opacity: 0, transform: "translateY(32px)" },
         });
       }
 
@@ -4393,40 +4364,7 @@
       });
 
       // CTA background video — 2초 후 재생
-      (() => {
-        const bg = document.getElementById("ctaBgConsult");
-        if (!bg) return;
-        const video = bg.querySelector("video");
-        if (!video) return;
-        let timer = null;
-        ScrollTrigger.create({
-          trigger: bg,
-          start: "top 80%",
-          end: "bottom 20%",
-          onEnter: () => {
-            timer = setTimeout(() => {
-              bg.classList.add("playing");
-              video.play().catch(() => {});
-            }, 2000);
-          },
-          onLeave: () => {
-            clearTimeout(timer);
-            bg.classList.remove("playing");
-            video.pause();
-          },
-          onEnterBack: () => {
-            timer = setTimeout(() => {
-              bg.classList.add("playing");
-              video.play().catch(() => {});
-            }, 2000);
-          },
-          onLeaveBack: () => {
-            clearTimeout(timer);
-            bg.classList.remove("playing");
-            video.pause();
-          },
-        });
-      })();
+      playInView(document.getElementById("ctaBgConsult"), { wait: 2000, start: 80, end: 20 });
     </script>
 
     <!-- Bottom Inquiry Bar (A-3 · Espresso Gold Frame) -->
