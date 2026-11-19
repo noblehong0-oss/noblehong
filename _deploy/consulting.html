@@ -4299,7 +4299,7 @@
       window.addEventListener("load", activateHashTab);
       window.addEventListener("hashchange", activateHashTab);
 
-      // GSAP reveal animations
+      // GSAP reveal animations — 탭을 바꿀 때마다 다시 걸므로 앞서 건 애니메이션은 지워 쌓이지 않게 한다
       function initRevealAnimations() {
         gsap.utils.toArray(".reveal").forEach((el) => {
           if (
@@ -4308,7 +4308,9 @@
           )
             return;
 
-          gsap.fromTo(
+          el._reveal?.scrollTrigger?.kill();
+          el._reveal?.kill();
+          el._reveal = gsap.fromTo(
             el,
             { opacity: 0, y: 32 },
             {
@@ -4338,25 +4340,6 @@
       }
 
       initRevealAnimations();
-
-      // Intersection observer for sticky nav highlight
-      const segNavWrap = document.querySelector(".segment-nav-wrap");
-      const observer = new IntersectionObserver(
-        (entries) => {
-          entries.forEach((entry) => {
-            if (entry.isIntersecting) {
-              const id = entry.target.id.replace("panel-", "");
-              tabs.forEach((t) => {
-                t.classList.toggle("active", t.dataset.target === id);
-              });
-            }
-          });
-        },
-        { rootMargin: "-200px 0px -60% 0px" },
-      );
-
-      // Only observe active panels when in scroll mode
-      // (tab click mode uses direct switching)
 
       // Segment hero video — 썸네일 1초 후 페이드아웃 + 재생
       const videoMaxDuration = { "panel-parents": 3 };
