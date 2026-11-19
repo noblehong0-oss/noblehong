@@ -20,7 +20,7 @@ GMAIL_TO = "noblehong1004@naver.com"
 CRM_COURSE_CODE = "5002"
 ADMIN_OTP_TTL = "300"
 ADMIN_SESSION_TTL = "43200"
-ADMIN_URL = "https://noblehong.vercel.app/admin"
+ADMIN_URL = "https://admin.noblehong.com"
 YOUTUBE_CHANNEL_ID = "UCTc2jA14tl_5VZEI7Ztf0zA"
 GA4_PROPERTY_ID = "537274350"
 

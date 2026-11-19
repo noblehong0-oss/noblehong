@@ -5,8 +5,6 @@
  *   POST  /api/consultation/submit              풀폼 상담 접수 (7-Layer + Airtable + TG + Gmail + Cafe24)
  *   POST  /api/consultation/quick               사이드바 간편 (Cafe24 in_course2=5002)
  *   POST  /api/consultation/bar                 하단 가로바 (Cafe24 in_course2=5001)
- *   POST  /api/admin/otp/request                OTP 발급 (Telegram)
- *   POST  /api/admin/otp/verify                 OTP 검증 → JWT 세션 발급
  *   GET   /api/admin/me                         세션 확인
  *   POST  /api/admin/logout                     세션 삭제
  *   GET   /api/admin/consultations/list         상담 목록 (관리자)
@@ -274,12 +272,6 @@ async function sha256Hex(str) {
     .join("");
 }
 
-function randomOTP() {
-  const arr = new Uint32Array(1);
-  crypto.getRandomValues(arr);
-  return String(arr[0] % 1000000).padStart(6, "0");
-}
-
 // ─────────────────────────────────────────────────────────────────
 // JWT (HS256)
 // ─────────────────────────────────────────────────────────────────
@@ -401,7 +393,7 @@ const SOURCE_LABEL = {
 // 접수 알림 공통 포맷 — 굵은 헤더 + 구분선 + `- <b>라벨</b>  값` (이모지/IP 없음)
 // 접수경로(홈페이지 폼 3종 / Meta)가 달라도 같은 모양으로 나가야 한다.
 function buildLeadMessage(env, headerLabel, rows, recordId) {
-  const adminBase = env.ADMIN_URL || "https://noblehong.vercel.app/admin";
+  const adminBase = env.ADMIN_URL || "https://admin.noblehong.com";
   const adminLink = `${adminBase}/?id=${encodeURIComponent(recordId || "")}`;
   const bodyLines = rows
     .filter(([, v]) => v && String(v).trim() !== "")
@@ -2438,227 +2430,6 @@ async function handleConsultationBar(request, env) {
     );
     return json({ error: "Server error" }, 500);
   }
-}
-
-// ─────────────────────────────────────────────────────────────────
-// 핸들러: OTP 발급 /api/admin/otp/request
-// ─────────────────────────────────────────────────────────────────
-async function handleOtpRequest(request, env) {
-  if (request.method !== "POST")
-    return json({ error: "Method not allowed" }, 405);
-  // OTP는 고객 알림 채널(TELEGRAM_CHAT_ID)로 통일 전송. ADMIN_TG_* 는 레거시 fallback.
-  const BOT = env.TELEGRAM_BOT_TOKEN || env.ADMIN_TG_BOT_TOKEN;
-  const CHAT = env.TELEGRAM_CHAT_ID || env.ADMIN_TG_CHAT_ID;
-  const SECRET = env.ADMIN_JWT_SECRET;
-  const TTL = parseInt(env.ADMIN_OTP_TTL || "300", 10);
-  if (!BOT || !CHAT || !SECRET)
-    return json({ error: "Server misconfigured" }, 500);
-
-  const ip = clientIP(request, env);
-  const ua = str(request.headers.get("user-agent") || "", 200);
-
-  const otp = randomOTP();
-  const expiresAt = Math.floor(Date.now() / 1000) + TTL;
-  const otpHash = await sha256Hex(otp);
-  const payload = `${otpHash}.${expiresAt}`;
-  const sig = await hmacSign(payload, SECRET);
-  const cookieValue = `${payload}.${sig}`;
-
-  try {
-    const tgText = [
-      `[노블홍/admin] 🔐 관리자 로그인 OTP`,
-      `코드: <b>${otp}</b>`,
-      `만료: ${Math.floor(TTL / 60)}분 후`,
-      `IP: ${ip}`,
-      `UA: ${ua.slice(0, 80)}`,
-    ].join("\n");
-    const tgRes = await fetch(
-      `https://api.telegram.org/bot${BOT}/sendMessage`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          chat_id: CHAT,
-          text: tgText,
-          parse_mode: "HTML",
-        }),
-      },
-    );
-    if (!tgRes.ok) {
-      const errText = (await tgRes.text()).slice(0, 200);
-      return json({ error: "Failed to send OTP", detail: errText }, 502);
-    }
-  } catch {
-    return json({ error: "Telegram unreachable" }, 502);
-  }
-
-  const cookie = `admin_otp_pending=${cookieValue}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${TTL}`;
-  return json(
-    {
-      ok: true,
-      message: "Telegram 관리자 채팅에서 OTP를 확인하세요.",
-      expiresIn: TTL,
-    },
-    200,
-    { "Set-Cookie": cookie },
-  );
-}
-
-// ─────────────────────────────────────────────────────────────────
-// 핸들러: OTP 검증 /api/admin/otp/verify
-// ─────────────────────────────────────────────────────────────────
-async function handleOtpVerify(request, env) {
-  if (request.method !== "POST")
-    return json({ error: "Method not allowed" }, 405);
-  const ct = (request.headers.get("content-type") || "").toLowerCase();
-  if (!ct.includes("application/json"))
-    return json({ error: "application/json required" }, 415);
-
-  let body;
-  try {
-    body = await request.json();
-  } catch {
-    return json({ error: "Invalid JSON" }, 400);
-  }
-
-  const SECRET = env.ADMIN_JWT_SECRET;
-  const SESSION_TTL = parseInt(env.ADMIN_SESSION_TTL || "43200", 10);
-  if (!SECRET) return json({ error: "Server misconfigured" }, 500);
-
-  const otp = String(body.otp || "").trim();
-  if (!/^\d{6}$/.test(otp)) return json({ error: "Invalid OTP format" }, 400);
-
-  const cookies = parseCookies(request);
-  const pending = cookies.admin_otp_pending || "";
-  const parts = pending.split(".");
-  if (parts.length !== 3)
-    return json({ error: "OTP not requested or expired" }, 400);
-
-  const [otpHash, expiresAtStr, sig] = parts;
-  const payload = `${otpHash}.${expiresAtStr}`;
-  const valid = await hmacVerify(payload, sig, SECRET);
-  if (!valid) return json({ error: "OTP signature invalid" }, 401);
-
-  const expiresAt = parseInt(expiresAtStr, 10);
-  if (!expiresAt || Date.now() / 1000 > expiresAt)
-    return json({ error: "OTP expired" }, 401);
-
-  const submittedHash = await sha256Hex(otp);
-  if (submittedHash !== otpHash) return json({ error: "OTP mismatch" }, 401);
-
-  const token = await signJWT({ sub: "admin" }, SECRET, SESSION_TTL);
-  const sessionCookie = `admin_session=${token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${SESSION_TTL}`;
-  const clearPending = `admin_otp_pending=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0`;
-
-  // Telegram 알림 (best-effort)
-  try {
-    const BOT = env.ADMIN_TG_BOT_TOKEN;
-    const CHAT = env.ADMIN_TG_CHAT_ID;
-    const ip = clientIP(request, env);
-    if (BOT && CHAT) {
-      await fetch(`https://api.telegram.org/bot${BOT}/sendMessage`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          chat_id: CHAT,
-          text: `[노블홍/admin] ✅ 관리자 로그인 성공\nIP: ${ip}\n세션 유효: ${Math.floor(SESSION_TTL / 3600)}시간`,
-        }),
-      });
-    }
-  } catch {}
-
-  return json({ ok: true, expiresIn: SESSION_TTL }, 200, {
-    "Set-Cookie": [sessionCookie, clearPending],
-  });
-}
-
-// ─────────────────────────────────────────────────────────────────
-// 핸들러: ID/PW 로그인 (OTP 대체)
-// ─────────────────────────────────────────────────────────────────
-async function handleAdminLogin(request, env) {
-  if (request.method !== "POST")
-    return json({ error: "Method not allowed" }, 405);
-  const ct = (request.headers.get("content-type") || "").toLowerCase();
-  if (!ct.includes("application/json"))
-    return json({ error: "application/json required" }, 415);
-
-  let body;
-  try {
-    body = await request.json();
-  } catch {
-    return json({ error: "Invalid JSON" }, 400);
-  }
-
-  const SECRET = env.ADMIN_JWT_SECRET;
-  const SESSION_TTL = parseInt(env.ADMIN_SESSION_TTL || "43200", 10);
-  const ADMIN_USER = env.ADMIN_USERNAME;
-  const ADMIN_PW = env.ADMIN_PASSWORD;
-  if (!SECRET || !ADMIN_USER || !ADMIN_PW)
-    return json({ error: "Server misconfigured" }, 500);
-
-  const username = String(body.username || "").trim();
-  const password = String(body.password || "");
-  if (!username || !password)
-    return json({ error: "Username/Password required" }, 400);
-
-  // 입력 길이 동일하지 않으면 dummy 비교로 timing 일치
-  const u1 =
-    username.length === ADMIN_USER.length ? username : ADMIN_USER + "x";
-  const p1 = password.length === ADMIN_PW.length ? password : ADMIN_PW + "x";
-  let userDiff = 0,
-    pwDiff = 0;
-  for (let i = 0; i < ADMIN_USER.length; i++)
-    userDiff |= u1.charCodeAt(i) ^ ADMIN_USER.charCodeAt(i);
-  for (let i = 0; i < ADMIN_PW.length; i++)
-    pwDiff |= p1.charCodeAt(i) ^ ADMIN_PW.charCodeAt(i);
-  const ok =
-    userDiff === 0 &&
-    pwDiff === 0 &&
-    username.length === ADMIN_USER.length &&
-    password.length === ADMIN_PW.length;
-
-  const ip = clientIP(request, env);
-  const BOT = env.ADMIN_TG_BOT_TOKEN;
-  const CHAT = env.ADMIN_TG_CHAT_ID;
-
-  if (!ok) {
-    if (BOT && CHAT) {
-      bgRun(
-        env,
-        fetch(`https://api.telegram.org/bot${BOT}/sendMessage`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            chat_id: CHAT,
-            text: `[노블홍/admin] ⚠️ 로그인 실패\nIP: ${ip}\nID: ${username.slice(0, 30)}`,
-          }),
-        }),
-      );
-    }
-    await new Promise((r) => setTimeout(r, 500)); // 무차별 대입 방어
-    return json({ error: "Invalid credentials" }, 401);
-  }
-
-  const token = await signJWT({ sub: "admin" }, SECRET, SESSION_TTL);
-  const sessionCookie = `admin_session=${token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${SESSION_TTL}`;
-
-  if (BOT && CHAT) {
-    bgRun(
-      env,
-      fetch(`https://api.telegram.org/bot${BOT}/sendMessage`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          chat_id: CHAT,
-          text: `[노블홍/admin] ✅ 관리자 로그인 성공\nIP: ${ip}\n세션 유효: ${Math.floor(SESSION_TTL / 3600)}시간`,
-        }),
-      }),
-    );
-  }
-
-  return json({ ok: true, expiresIn: SESSION_TTL }, 200, {
-    "Set-Cookie": sessionCookie,
-  });
 }
 
 // ─────────────────────────────────────────────────────────────────
@@ -5512,8 +5283,6 @@ async function route(request, env) {
 
   // Admin auth
   if (path === "/api/admin/login") return handleAdminLogin(request, env);
-  if (path === "/api/admin/otp/request") return handleOtpRequest(request, env);
-  if (path === "/api/admin/otp/verify") return handleOtpVerify(request, env);
   if (path === "/api/admin/me") return handleAdminMe(request, env);
   if (path === "/api/admin/logout") return handleAdminLogout(request);
 
