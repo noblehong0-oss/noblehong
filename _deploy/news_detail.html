@@ -610,6 +610,164 @@
           grid-template-columns: 1fr;
         }
       }
+
+      /* 본문 사진·사진 묶음·관련 기사 (본문 표기: ![캡션](주소), ## 제목, [매체 · 날짜 | 제목](주소)) */
+      .detail-figure {
+        margin: 0 0 2.25rem;
+        border-radius: 12px;
+        overflow: hidden;
+        background: var(--surface);
+        border: 1px solid rgba(201, 169, 98, 0.15);
+        box-shadow: 0 0 24px rgba(201, 169, 98, 0.06);
+      }
+      .detail-figure button,
+      .detail-gallery button {
+        all: unset;
+        display: block;
+        width: 100%;
+        cursor: zoom-in;
+      }
+      .detail-figure img,
+      .detail-gallery img {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+      .detail-figure figcaption,
+      .detail-gallery figcaption {
+        padding: 10px 14px;
+        font-size: 13px;
+        color: var(--text-muted);
+        line-height: 1.5;
+      }
+      .detail-section-title {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin: 3rem 0 1.25rem;
+        font-size: 15px;
+        font-weight: 700;
+        color: var(--text-primary);
+        letter-spacing: -0.2px;
+      }
+      .detail-section-title::after {
+        content: "";
+        flex: 1;
+        height: 1px;
+        background: rgba(201, 169, 98, 0.25);
+      }
+      .detail-gallery {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 14px;
+        margin-bottom: 1.5rem;
+      }
+      .detail-gallery figure {
+        margin: 0;
+        border-radius: 10px;
+        overflow: hidden;
+        background: var(--surface);
+        border: 1px solid rgba(201, 169, 98, 0.15);
+        transition:
+          box-shadow 0.25s,
+          border-color 0.25s;
+      }
+      .detail-gallery figure:hover {
+        border-color: rgba(201, 169, 98, 0.35);
+        box-shadow: 0 0 20px rgba(201, 169, 98, 0.12);
+      }
+      .detail-links {
+        display: grid;
+        gap: 12px;
+        margin-bottom: 1.5rem;
+      }
+      .detail-link {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        align-items: center;
+        gap: 16px;
+        padding: 18px 20px;
+        border: 1px solid rgba(201, 169, 98, 0.15);
+        border-radius: 12px;
+        background: var(--surface);
+        text-decoration: none;
+        transition: all 0.25s;
+      }
+      .detail-link:hover {
+        border-color: var(--gold);
+        box-shadow: 0 0 20px rgba(201, 169, 98, 0.1);
+      }
+      .detail-link-media {
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--gold);
+        margin-bottom: 4px;
+      }
+      .detail-link-title {
+        font-size: 15px;
+        font-weight: 600;
+        color: var(--text-primary);
+        line-height: 1.5;
+        word-break: keep-all;
+      }
+      .detail-link-go {
+        font-size: 13px;
+        color: var(--text-muted);
+        white-space: nowrap;
+      }
+      .detail-link:hover .detail-link-go {
+        color: var(--gold);
+      }
+      .photo-viewer {
+        margin: auto; /* 공통 * { margin: 0 } 이 dialog 가운데 정렬을 지운다 */
+        border: none;
+        padding: 0;
+        background: transparent;
+        max-width: min(92vw, 1200px);
+        max-height: 92vh;
+      }
+      .photo-viewer::backdrop {
+        background: rgba(20, 16, 10, 0.88);
+      }
+      .photo-viewer img {
+        display: block;
+        max-width: 100%;
+        max-height: calc(92vh - 48px);
+        margin: 0 auto;
+        border-radius: 8px;
+      }
+      .photo-viewer p {
+        margin-top: 10px;
+        text-align: center;
+        color: #f2ece0;
+        font-size: 14px;
+      }
+      .photo-viewer form {
+        position: fixed;
+        top: 16px;
+        right: 20px;
+      }
+      .photo-viewer form button {
+        all: unset;
+        cursor: pointer;
+        color: #f2ece0;
+        font-size: 30px;
+        line-height: 1;
+        padding: 6px 10px;
+      }
+      @media (max-width: 768px) {
+        .detail-gallery {
+          gap: 10px;
+        }
+        .detail-gallery figcaption {
+          padding: 8px 10px;
+          font-size: 12px;
+        }
+        .detail-link {
+          grid-template-columns: 1fr;
+          gap: 6px;
+        }
+      }
     </style>
   </head>
   <body>
@@ -650,6 +808,12 @@
     >
       소식을 불러오는 중...
     </div>
+
+    <dialog class="photo-viewer" id="photoViewer">
+      <form method="dialog"><button aria-label="닫기">&times;</button></form>
+      <img alt="" />
+      <p></p>
+    </dialog>
 
     <!-- Footer (프로덕션 동일) -->
     <footer class="footer">
@@ -709,6 +873,7 @@
             date: f["게시일"] || "",
             category: f["카테고리"] || "공지",
             source: f["출처"] || "",
+            image: f["첨부이미지"] || "",
           };
         }
 
@@ -827,16 +992,42 @@
 
         document.title = item.title + " — 노블홍 소식";
 
-        const bodyHtml =
-          item.body.split("\\n\\n").length > 1
-            ? item.body
-                .split("\\n\\n")
-                .map((p) => "<p>" + p.replace(/\\n/g, "<br>") + "</p>")
-                .join("")
-            : item.body
-                .split("\n\n")
-                .map((p) => "<p>" + p.replace(/\n/g, "<br>") + "</p>")
-                .join("");
+        // 본문 문단 규칙: 사진 한 줄 = 큰 사진, 사진 여러 줄 = 2열 묶음, "## " = 소제목, 링크 줄 = 기사 카드, 나머지 = 글
+        const esc = (s) =>
+          String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+        const IMG_LINE = /^!\[([^\]]*)\]\((https:\/\/[^\s)]+)\)$/;
+        const LINK_LINE = /^\[([^\]]+)\]\((https:\/\/[^\s)]+)\)$/;
+        const figure = (cap, src, cls) =>
+          "<figure" + (cls ? ' class="' + cls + '"' : "") + '><button type="button" data-full="' + esc(src) +
+          '" aria-label="사진 크게 보기"><img src="' + esc(src) + '" alt="' + esc(cap) +
+          '" loading="lazy" decoding="async"></button>' + (cap ? "<figcaption>" + esc(cap) + "</figcaption>" : "") + "</figure>";
+        const linkCard = (label, href) => {
+          const cut = label.indexOf(" | ");
+          const media = cut > -1 ? label.slice(0, cut) : "";
+          const title = cut > -1 ? label.slice(cut + 3) : label;
+          return '<a class="detail-link" href="' + esc(href) + '" target="_blank" rel="noopener"><div>' +
+            (media ? '<div class="detail-link-media">' + esc(media) + "</div>" : "") +
+            '<div class="detail-link-title">' + esc(title) + '</div></div><span class="detail-link-go">기사 보기 &nearr;</span></a>';
+        };
+        const renderBlock = (block) => {
+          const lines = block.split("\n").map((l) => l.trim()).filter(Boolean);
+          if (!lines.length) return "";
+          if (lines.length === 1 && /^##\s+/.test(lines[0]))
+            return '<h2 class="detail-section-title">' + esc(lines[0].replace(/^##\s+/, "")) + "</h2>";
+          const imgs = lines.map((l) => l.match(IMG_LINE));
+          if (imgs.every(Boolean))
+            return imgs.length === 1
+              ? figure(imgs[0][1], imgs[0][2], "detail-figure")
+              : '<div class="detail-gallery">' + imgs.map((m) => figure(m[1], m[2], "")).join("") + "</div>";
+          const links = lines.map((l) => l.match(LINK_LINE));
+          if (links.every(Boolean)) return '<div class="detail-links">' + links.map((m) => linkCard(m[1], m[2])).join("") + "</div>";
+          return "<p>" + lines.map(esc).join("<br>") + "</p>";
+        };
+        // 예전 글 일부는 줄바꿈이 "\n" 글자로 저장돼 있다
+        const bodyText = item.body.split("\\n\\n").length > 1 ? item.body.replace(/\\n/g, "\n") : item.body;
+        const coverHtml =
+          /^https:\/\//.test(item.image) && !/!\[[^\]]*\]\(https:/.test(bodyText) ? figure("", item.image, "detail-figure") : "";
+        const bodyHtml = coverHtml + bodyText.split(/\n\s*\n/).map(renderBlock).join("");
 
         const relatedHtml = news
           .filter((n) => n.id !== item.id)
@@ -914,6 +1105,23 @@
           '<a href="/matchinglounge#feed" class="sidebar-back">&larr; 목록으로 돌아가기</a>' +
           "</aside>" +
           "</div>";
+      })();
+
+      // 본문 사진을 누르면 크게 보기 (본문은 나중에 그려지므로 #content 에 위임)
+      (function () {
+        const viewer = document.getElementById("photoViewer");
+        const img = viewer.querySelector("img");
+        const cap = viewer.querySelector("p");
+        document.getElementById("content").addEventListener("click", (e) => {
+          const btn = e.target.closest("[data-full]");
+          if (!btn) return;
+          img.src = btn.dataset.full;
+          img.alt = cap.textContent = btn.parentElement.querySelector("figcaption")?.textContent || "";
+          viewer.showModal();
+        });
+        viewer.addEventListener("click", (e) => {
+          if (e.target === viewer) viewer.close();
+        });
       })();
     </script>
 
