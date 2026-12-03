@@ -1523,6 +1523,7 @@ async function handleConsultationSubmit(request, env) {
         u_married: marriage === "재혼" ? "2" : "1",
         u_birthY: String(birthYear),
         u_memo:
+          "[상담문의] " +
           (message || "") +
           (address ? `\n거주지: ${address} ${addressDetail}` : ""),
         agree1: body.agreePrivacy ? "Y" : "N",
