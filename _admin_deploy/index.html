@@ -1935,6 +1935,32 @@
         flex: 1;
         min-width: 0;
       }
+      /* 제휴문의: 업무관리 카드 모양을 그대로 쓰고 2열로 놓는다 */
+      .pt-list {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+      }
+      .pt-list .wk-card {
+        margin-bottom: 0;
+      }
+      .pt-meta {
+        font-size: 13px;
+        color: #5c5040;
+        margin: 6px 0 8px;
+      }
+      .pt-meta a {
+        color: inherit;
+      }
+      .pt-root .wk-body {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      @media (max-width: 900px) {
+        .pt-list {
+          grid-template-columns: 1fr;
+        }
+      }
       .wk-report h5 {
         margin: 12px 0 6px;
         font-size: 13px;
@@ -2598,6 +2624,7 @@
         <div class="nav-item active" data-page="consultations">
           상담 접수 관리
         </div>
+        <div class="nav-item" data-page="partnership">제휴문의</div>
         <div class="nav-section">운영</div>
         <div class="nav-item" data-page="works">업무관리</div>
         <div class="nav-section">통계</div>
@@ -2665,6 +2692,45 @@
           </div>
         </section>
         <!-- /상담 접수 패널 -->
+
+        <section class="tab-panel wk-root pt-root" data-page-panel="partnership" hidden>
+          <div class="page-head wk-head">
+            <div>
+              <div class="eyebrow">PARTNERSHIP</div>
+              <div class="title">제휴문의</div>
+              <div class="wk-sub">
+                버스팅 페이지의 협찬·후원·제휴 문의가 모입니다. CRM으로는 보내지 않고,
+                접수 즉시 텔레그램 접수알림 채널로 전달됩니다.
+              </div>
+            </div>
+            <div id="ptCount" class="count">—</div>
+          </div>
+          <div class="filter-bar">
+            <select id="ptType" aria-label="유형">
+              <option value="">유형 전체</option>
+              <option>협찬</option>
+              <option>후원</option>
+              <option>제휴</option>
+              <option>기타</option>
+            </select>
+            <select id="ptStatus" aria-label="상태">
+              <option value="">상태 전체</option>
+              <option>신규</option>
+              <option>검토중</option>
+              <option>진행</option>
+              <option>완료</option>
+              <option>보류</option>
+            </select>
+            <input id="ptQ" type="search" maxlength="50" placeholder="회사 · 담당자 · 연락처 · 내용 검색" />
+            <button type="button" id="ptFilter" class="primary">조회</button>
+            <button type="button" id="ptReset">초기화</button>
+          </div>
+          <div class="wk-msg" id="ptMsg" hidden></div>
+          <div id="ptList"></div>
+          <div class="pagination" style="margin-top: 16px; text-align: center">
+            <button type="button" id="ptMore" hidden>더 보기</button>
+          </div>
+        </section>
 
         <section class="tab-panel wk-root" data-page-panel="works" hidden>
           <div class="page-head wk-head">
@@ -3312,6 +3378,9 @@
       function showApp() {
         document.getElementById("loginShell").style.display = "none";
         document.getElementById("app").style.display = "grid";
+        // 텔레그램 제휴 문의 알림의 「관리자에서 열기」 링크
+        if (new URLSearchParams(location.search).get("tab") === "partnership")
+          switchTab("partnership");
         const urlId = new URLSearchParams(location.search).get("id");
         loadConsultations().then(() => {
           if (urlId && /^rec[a-zA-Z0-9]{14}$/.test(urlId)) {
@@ -4458,6 +4527,8 @@
           loadVisitorAnalytics();
         } else if (page === "works") {
           loadWorks();
+        } else if (page === "partnership") {
+          loadPartnership();
         } else if (page !== "consultations") {
           loadContentList(page);
         }
@@ -5934,6 +6005,201 @@
                 wkComment(ev.target.dataset.wkCbody);
               }
               if (ev.key === "Escape" && !document.getElementById("wkModal").hidden) wkCloseModal();
+            });
+          })();
+        </script>
+        <script>
+          // ───────── 제휴문의 (/api/admin/partnership/*) ─────────
+          // 탭을 처음 열 때와 「조회」 때 최근 30건만 받고, 「더 보기」로 다음 30건을 잇는다. 주기 호출은 없다.
+          // 상태 변경·삭제·메모는 응답을 받은 뒤 화면의 그 카드만 고친다. 처리 중에는 버튼을 잠근다.
+          const PT_STATUS = ["신규", "검토중", "진행", "완료", "보류"];
+          const PT_ST_CLASS = { 완료: "done", 보류: "iss" };
+          const ptState = { items: [], next: "", total: 0, fresh: 0, loaded: false, loading: false, busy: false };
+
+          function ptMsg(text) {
+            const el = document.getElementById("ptMsg");
+            el.textContent = text || "";
+            el.hidden = !text;
+          }
+
+          function loadPartnership() {
+            if (!ptState.loaded) ptFetch(false);
+          }
+
+          async function ptFetch(more) {
+            if (ptState.loading) return;
+            const p = new URLSearchParams();
+            const type = document.getElementById("ptType").value;
+            const status = document.getElementById("ptStatus").value;
+            const q = document.getElementById("ptQ").value.trim();
+            if (type) p.set("type", type);
+            if (status) p.set("status", status);
+            if (q) p.set("q", q);
+            if (more) p.set("before", ptState.next);
+            ptState.loading = true;
+            if (!more) ptMsg("문의를 불러오는 중입니다.");
+            let r;
+            try {
+              r = await api(`/api/admin/partnership/list?${p}`);
+            } finally {
+              ptState.loading = false;
+            }
+            if (r.status === 401) return showLogin();
+            if (!r.ok) return ptMsg("문의를 불러오지 못했습니다. 잠시 뒤 다시 열어 주세요.");
+            const items = Array.isArray(r.json.items) ? r.json.items : [];
+            ptState.items = more ? ptState.items.concat(items) : items;
+            ptState.next = r.json.next || "";
+            ptState.total = r.json.total || 0;
+            ptState.fresh = r.json.fresh || 0;
+            ptState.loaded = true;
+            ptMsg("");
+            ptRender();
+          }
+
+          function ptDay(iso) {
+            return new Date(Date.parse(iso) + 9 * 3600000).toISOString().slice(0, 10);
+          }
+
+          function ptCard(p) {
+            const memos = (p.memos || [])
+              .map(
+                (m) =>
+                  `<div class="wk-c"><span class="bubble">${escapeHtml(m.body)}</span><small>${wkTime(m.createdAt)}</small><button type="button" data-pt-mdel="${escapeHtml(m.id)}" data-id="${escapeHtml(p.id)}" aria-label="메모 지우기">×</button></div>`,
+              )
+              .join("");
+            const contact = [
+              escapeHtml(p.name),
+              `<a href="tel:${p.phone.replace(/\D/g, "")}">${escapeHtml(p.phone)}</a>`,
+              p.email ? `<a href="mailto:${escapeHtml(p.email)}">${escapeHtml(p.email)}</a>` : "",
+            ]
+              .filter(Boolean)
+              .join(" · ");
+            const opts = PT_STATUS.map((s) => `<option${s === p.status ? " selected" : ""}>${s}</option>`).join("");
+            return `<div class="wk-card">
+      <div class="top">
+        <div class="row1"><span class="wk-st ${PT_ST_CLASS[p.status] || "prog"}">${escapeHtml(p.status)}</span><span class="wk-cat">${escapeHtml(p.type)}</span><h4>${escapeHtml(p.company)}</h4></div>
+        <div class="pt-meta">${contact}</div>
+        <p class="wk-body">${escapeHtml(p.message)}</p>
+        <div class="wk-meta"><span>버스팅 페이지 · ${wkTime(p.createdAt)}</span>
+          <span class="acts"><select class="status-select" data-pt-status="${escapeHtml(p.id)}" aria-label="상태">${opts}</select><button type="button" class="wk-btn sm" data-pt-del="${escapeHtml(p.id)}">삭제</button></span></div>
+      </div>
+      <div class="wk-thread">${memos}
+        <div class="wk-cin"><input data-pt-mbody="${escapeHtml(p.id)}" maxlength="1000" placeholder="메모 남기기" /><button type="button" class="wk-btn sm gold" data-pt-madd="${escapeHtml(p.id)}">등록</button></div>
+      </div>
+    </div>`;
+          }
+
+          function ptRender() {
+            document.getElementById("ptCount").textContent = `전체 ${ptState.total}건 · 신규 ${ptState.fresh}건`;
+            document.getElementById("ptMore").hidden = !ptState.next;
+            const groups = [];
+            for (const p of ptState.items) {
+              const day = ptDay(p.createdAt);
+              if (!groups.length || groups[groups.length - 1].day !== day) groups.push({ day, items: [] });
+              groups[groups.length - 1].items.push(p);
+            }
+            const filtered =
+              document.getElementById("ptType").value ||
+              document.getElementById("ptStatus").value ||
+              document.getElementById("ptQ").value.trim();
+            document.getElementById("ptList").innerHTML = groups.length
+              ? groups
+                  .map((g) => {
+                    const [, m, d] = g.day.split("-").map(Number);
+                    const dow = WK_DOW[new Date(`${g.day}T00:00:00Z`).getUTCDay()];
+                    return `<div class="date-group"><div class="date-header"><div class="date-label">${m}월 ${d}일 (${dow})</div><div class="date-count">${g.items.length}건</div></div><div class="pt-list">${g.items.map(ptCard).join("")}</div></div>`;
+                  })
+                  .join("")
+              : `<div class="wk-empty">${filtered ? "조건에 맞는 문의가 없습니다." : "아직 들어온 제휴 문의가 없습니다."}</div>`;
+          }
+
+          async function ptPost(path, body) {
+            if (ptState.busy) return null;
+            ptState.busy = true;
+            const ctrls = document.querySelectorAll(".pt-root button, .pt-root select");
+            ctrls.forEach((b) => (b.disabled = true));
+            try {
+              const r = await api(path, { method: "POST", body: JSON.stringify(body) });
+              if (r.status === 401) {
+                showLogin();
+                return null;
+              }
+              return r;
+            } finally {
+              ptState.busy = false;
+              ctrls.forEach((b) => (b.disabled = false));
+            }
+          }
+
+          (function ptInit() {
+            const root = document.querySelector('[data-page-panel="partnership"]');
+            const find = (id) => ptState.items.find((p) => p.id === id);
+            async function addMemo(id) {
+              const input = root.querySelector(`[data-pt-mbody="${id}"]`);
+              const body = (input.value || "").trim();
+              if (!body) return input.focus();
+              const r = await ptPost("/api/admin/partnership/memo", { inquiryId: id, body });
+              if (!r) return;
+              if (!r.ok) return ptMsg("메모를 등록하지 못했습니다.");
+              find(id)?.memos.push({ id: r.json.id, body: r.json.body, createdAt: r.json.createdAt });
+              ptRender();
+            }
+            root.addEventListener("click", async (ev) => {
+              const t = ev.target.closest("button");
+              if (!t || t.disabled) return;
+              if (t.id === "ptFilter") return ptFetch(false);
+              if (t.id === "ptReset") {
+                document.getElementById("ptType").value = "";
+                document.getElementById("ptStatus").value = "";
+                document.getElementById("ptQ").value = "";
+                return ptFetch(false);
+              }
+              if (t.id === "ptMore") return ptFetch(true);
+              if (t.dataset.ptMadd) return addMemo(t.dataset.ptMadd);
+              if (t.dataset.ptMdel) {
+                if (!confirm("이 메모를 지울까요?")) return;
+                const r = await ptPost("/api/admin/partnership/memo-delete", { id: t.dataset.ptMdel });
+                if (!r) return;
+                if (!r.ok) return ptMsg("메모를 지우지 못했습니다.");
+                const p = find(t.dataset.id);
+                if (p) p.memos = p.memos.filter((m) => m.id !== t.dataset.ptMdel);
+                return ptRender();
+              }
+              if (t.dataset.ptDel) {
+                const p = find(t.dataset.ptDel);
+                if (!p || !confirm(`「${p.company}」 문의와 메모를 지울까요?`)) return;
+                const r = await ptPost("/api/admin/partnership/delete", { id: p.id });
+                if (!r) return;
+                if (!r.ok) return ptMsg("문의를 지우지 못했습니다.");
+                ptState.items = ptState.items.filter((x) => x.id !== p.id);
+                ptState.total = Math.max(0, ptState.total - 1);
+                if (p.status === "신규") ptState.fresh = Math.max(0, ptState.fresh - 1);
+                ptMsg("문의를 지웠습니다.");
+                return ptRender();
+              }
+            });
+            root.addEventListener("change", async (ev) => {
+              const sel = ev.target.closest("[data-pt-status]");
+              if (!sel) return;
+              const p = find(sel.dataset.ptStatus);
+              if (!p) return;
+              const r = await ptPost("/api/admin/partnership/update", { id: p.id, status: sel.value });
+              if (!r) return;
+              if (!r.ok) {
+                sel.value = p.status;
+                return ptMsg("상태를 바꾸지 못했습니다.");
+              }
+              ptState.fresh += (sel.value === "신규") - (p.status === "신규");
+              p.status = sel.value;
+              ptRender();
+            });
+            root.addEventListener("keydown", (ev) => {
+              if (ev.key !== "Enter" || ev.isComposing) return;
+              if (ev.target.id === "ptQ") return ptFetch(false);
+              if (ev.target.matches("[data-pt-mbody]")) {
+                ev.preventDefault();
+                addMemo(ev.target.dataset.ptMbody);
+              }
             });
           })();
         </script>

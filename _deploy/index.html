@@ -2100,7 +2100,7 @@
         /* 모바일 하단 메뉴바 — 3x2 grid, 항상 visible */
         .mobile-bottom-nav {
           display: grid;
-          grid-template-columns: repeat(3, 1fr);
+          grid-template-columns: repeat(4, 1fr);
           grid-auto-rows: 44px;
           background: #fffefb;
           border-top: 1px solid rgba(184, 154, 90, 0.2);
@@ -2125,8 +2125,10 @@
           border-bottom: 1px solid rgba(184, 154, 90, 0.15);
           transition: background 0.2s, color 0.2s;
         }
-        .mbn-item:nth-child(3n) { border-right: none; }
-        .mbn-item:nth-last-child(-n+3) { border-bottom: none; }
+        .mbn-item:nth-child(4),
+        .mbn-item:last-child { border-right: none; }
+        .mbn-item:nth-child(n + 5) { border-bottom: none; }
+        .mbn-item:last-child { grid-column: span 2; }
         .mbn-item:active,
         .mbn-item.active {
           background: linear-gradient(135deg, #d4bd7a 0%, #b8924a 100%);
@@ -2728,7 +2730,7 @@
           border-radius: 16px !important;
           box-shadow: 0 12px 32px rgba(20, 14, 6, 0.35), 0 4px 12px rgba(212, 184, 112, 0.18);
           display: grid !important;
-          grid-template-columns: repeat(3, 1fr);
+          grid-template-columns: repeat(4, 1fr);
           grid-auto-rows: 44px;
           overflow: hidden;
           padding-bottom: 0 !important;
@@ -2752,8 +2754,10 @@
           text-overflow: ellipsis;
           padding: 0 4px;
         }
-        .mbn-item:nth-child(3n) { border-right: none !important; }
-        .mbn-item:nth-last-child(-n+3) { border-bottom: none !important; }
+        .mbn-item:nth-child(4),
+        .mbn-item:last-child { border-right: none !important; }
+        .mbn-item:nth-child(n + 5) { border-bottom: none !important; }
+        .mbn-item:last-child { grid-column: span 2; }
         .mbn-item:active,
         .mbn-item.active {
           background: linear-gradient(135deg, #d4bd7a 0%, #b8924a 100%) !important;
@@ -3502,6 +3506,15 @@
           font-size: 12px;
         }
       }
+          /* 상단 메뉴 8개(2026-12-08 신중년 버스팅 추가): 1280px 이하에서 간격·글자를 줄여 한 줄로 둔다 */
+      @media (max-width: 1280px) {
+        .gnb-menu { gap: 22px; }
+        .gnb-menu a { font-size: 14px; white-space: nowrap; }
+      }
+      @media (max-width: 1100px) {
+        .gnb-menu { gap: 14px; }
+        .gnb-menu a { font-size: 13px; }
+      }
     </style>
   </head>
   <body>
@@ -3585,6 +3598,7 @@
           <li><a href="/matchinglounge">차별화 시스템</a></li>
           <li><a href="/campaign">결혼장려 공익캠페인</a></li>
           <li><a href="/matchinglab">매칭전략연구소</a></li>
+          <li><a href="/busting">신중년 버스팅</a></li>
           <li><a href="/contact#form">상담문의</a></li>
         </ul>
         <a href="/contact#form" class="gnb-cta">상담 시작</a>
@@ -6288,6 +6302,7 @@
       <a href="/matchinglounge" class="mbn-item" data-mbn="matchinglounge">차별화 시스템</a>
       <a href="/campaign" class="mbn-item" data-mbn="campaign">결혼장려캠페인</a>
       <a href="/matchinglab" class="mbn-item" data-mbn="matchinglab">매칭전략연구소</a>
+      <a href="/busting" class="mbn-item" data-mbn="busting">신중년 버스팅</a>
     </nav>
     <script>
       (function () {

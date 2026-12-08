@@ -5314,6 +5314,315 @@ async function handleWorkCommentDelete(request, env) {
 }
 
 // ─────────────────────────────────────────────────────────────────
+// 제휴 문의 (버스팅 페이지 협찬·후원·제휴, 2026-12-08)
+// consultations·카페24 CRM과 분리한다. 접수 1건 = D1 1행 + 텔레그램 접수 채널 알림.
+// 관리자 목록은 30건씩 키셋(created_at, id)으로 읽는다.
+// ─────────────────────────────────────────────────────────────────
+const PT_TYPES = new Set(["협찬", "후원", "제휴", "기타"]);
+const PT_STATUS = new Set(["신규", "검토중", "진행", "완료", "보류"]);
+const PT_PAGE = 30;
+const PT_MEMOS_PER_INQUIRY = 50;
+const URL_IN_FIELD = /\bhttps?:\/\/|\bwww\.|t\.me\/|bit\.ly/i;
+const PT_URL_TOKEN =
+  /(?:https?:\/\/|www\.)[^\s<>"']+|\b(?:[a-z0-9-]+\.)+(?:com|net|org|kr|io|me|ly|gl|gd|co|tk|ml|ga|cf|gq|zip|mov|top|click|xyz)\b[^\s<>"']*/gi;
+
+// 텔레그램에서 링크가 눌리지 않게 바꾼다(관리자 실수 클릭 방지). 접수는 막지 않는다.
+function defangUrls(s) {
+  return String(s).replace(PT_URL_TOKEN, (u) =>
+    u.replace(/^http/i, "hxxp").replace("://", "[://]").replace(/\./g, "[.]"),
+  );
+}
+
+// 단축 주소·IP 주소·userinfo 위장·punycode·남용 많은 무료 도메인만 경고한다
+function looksPhishing(s) {
+  return (String(s).match(PT_URL_TOKEN) || []).some(
+    (u) =>
+      /(?:^|[/.])(?:bit\.ly|tinyurl\.com|t\.co|goo\.gl|is\.gd|cutt\.ly|ow\.ly|han\.gl)(?:[/?#]|$)/i.test(u) ||
+      /^(?:https?:\/\/)?\d{1,3}(?:\.\d{1,3}){3}/.test(u) ||
+      /^https?:\/\/[^/]*@/i.test(u) ||
+      /xn--/i.test(u) ||
+      /\.(?:tk|ml|ga|cf|gq|zip|mov|top|click)(?:[/:?#]|$)/i.test(u),
+  );
+}
+
+function formatPhone(digits) {
+  const m =
+    digits.match(/^(02|0\d{2})(\d{3,4})(\d{4})$/) ||
+    digits.match(/^(1[5-9]\d{2})()(\d{4})$/);
+  return m ? m.slice(1).filter(Boolean).join("-") : "";
+}
+
+function buildPartnerMessage(env, r) {
+  const adminBase = env.ADMIN_URL || "https://admin.noblehong.com";
+  const msg = r.message.length > 200 ? r.message.slice(0, 200) + "…" : r.message;
+  const divider = "─────────────────────";
+  return [
+    `<b>[새 제휴 문의]</b> ${escapeHtml(r.type)}`,
+    ...(looksPhishing(r.message)
+      ? ["주의: 단축·의심 링크가 들어 있습니다. 링크를 열지 마세요."]
+      : []),
+    divider,
+    ...[
+      ["회사·기관", r.company],
+      ["담당자", r.name],
+      ["연락처", r.phone],
+      ["이메일", r.email],
+      ["내용", defangUrls(msg)],
+      ["접수시각", formatKoreanDate(r.createdAt)],
+    ]
+      .filter(([, v]) => v)
+      .map(([k, v]) => `- <b>${escapeHtml(k)}</b>  ${escapeHtml(v)}`),
+    divider,
+    `<a href="${escapeHtml(adminBase)}/?tab=partnership">관리자에서 열기 →</a>`,
+  ].join("\n");
+}
+
+async function handlePartnershipSubmit(request, env) {
+  if (request.method !== "POST")
+    return json({ error: "Method not allowed" }, 405);
+  if (!(request.headers.get("content-type") || "").toLowerCase().includes("application/json"))
+    return json({ error: "application/json required" }, 415);
+  if (Number(request.headers.get("content-length") || 0) > 8192)
+    return json({ error: "Request too large" }, 413);
+  let body;
+  try {
+    const raw = await request.text();
+    if (raw.length > 8192) return json({ error: "Request too large" }, 413);
+    body = JSON.parse(raw);
+    if (!body || typeof body !== "object" || Array.isArray(body))
+      throw new Error("Invalid JSON");
+  } catch {
+    return json({ error: "Invalid JSON" }, 400);
+  }
+  const ip = clientIP(request, env);
+  if (body._hp) return json({ ok: true }); // 허니팟: 봇에게는 성공처럼 보인다
+  if (!(Date.now() - Number(body._ts) >= MIN_SUBMIT_MS) && !isBypassedIP(env, ip))
+    return json({ error: "Too fast" }, 429);
+
+  const type = PT_TYPES.has(body.type) ? body.type : "";
+  const company = cleanLine(body.company, 100);
+  const name = cleanLine(body.name, 50);
+  const phone = formatPhone(str(body.phone, 30).replace(/\D/g, ""));
+  const email = cleanLine(body.email, 100);
+  const message = workText(body.message, 1000);
+  const errors = [];
+  if (!type) errors.push("type");
+  if (!company || URL_IN_FIELD.test(company)) errors.push("company");
+  if (!name || URL_IN_FIELD.test(name)) errors.push("name");
+  if (!phone) errors.push("phone");
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.push("email");
+  if (!message) errors.push("message");
+  if (body.agree !== true) errors.push("agree");
+  if (errors.length) return json({ error: "Invalid fields", fields: errors }, 400);
+  if (!env.DB) return json({ error: "Server misconfigured" }, 500);
+
+  try {
+    // 빈도 제한은 접수가 끝난 건만 센다(검증 실패·재시도는 세지 않는다)
+    if (!isBypassedIP(env, ip)) {
+      const r = await env.DB.prepare(
+        `SELECT COUNT(*) AS c FROM partnership_inquiries WHERE ip = ? AND created_at > ?`,
+      )
+        .bind(ip, new Date(Date.now() - 3600 * 1000).toISOString())
+        .first();
+      if ((r?.c || 0) >= RATE_LIMIT_PER_HOUR)
+        return json({ error: "Too many submissions" }, 429);
+    }
+    const id = workNewId("pt");
+    const now = new Date().toISOString();
+    await env.DB.prepare(
+      `INSERT INTO partnership_inquiries (id, type, company, name, phone, email, message, status, ip, user_agent, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, '신규', ?, ?, ?, ?)`,
+    )
+      .bind(id, type, company, name, phone, email || null, message, ip || null,
+        str(request.headers.get("user-agent"), 300) || null, now, now)
+      .run();
+    bgRun(
+      env,
+      tgSend(
+        env,
+        env.TELEGRAM_BOT_TOKEN || env.ADMIN_TG_BOT_TOKEN,
+        env.TELEGRAM_CHAT_ID || env.ADMIN_TG_CHAT_ID,
+        buildPartnerMessage(env, { type, company, name, phone, email, message, createdAt: now }),
+        { channel: "접수" },
+      ).catch(() => {}),
+    );
+    return json({ ok: true });
+  } catch (e) {
+    await tgDebug(
+      env,
+      `[노블홍/partnership] 500 에러\nIP: ${escapeHtml(ip)}\n${escapeHtml(String(e?.message || e).slice(0, 200))}`,
+    );
+    return json({ error: "Server error" }, 500);
+  }
+}
+
+function ptFail(request, env, name, e) {
+  bgRun(
+    env,
+    tgDebug(
+      env,
+      `[노블홍/admin-partnership-${name}] 500 에러\nIP: ${escapeHtml(clientIP(request, env))}\n${escapeHtml(String(e?.message || e).slice(0, 200))}`,
+    ),
+  );
+  return json({ error: "Partnership failed" }, 500);
+}
+
+async function handlePartnershipList(request, env) {
+  const g = await workGate(request, env, "GET");
+  if (g.error) return g.error;
+  const sp = new URL(request.url).searchParams;
+  const type = sp.get("type") || "";
+  const status = sp.get("status") || "";
+  const q = cleanLine(sp.get("q"), 50);
+  const before = sp.get("before") || "";
+  const cursor = before.match(/^(\d{4}-\d{2}-\d{2}T[\d:.]+Z)\|(pt[A-Za-z0-9]{14})$/);
+  if ((type && !PT_TYPES.has(type)) || (status && !PT_STATUS.has(status)) || (before && !cursor))
+    return json({ error: "Invalid filter" }, 400);
+  const where = [];
+  const args = [];
+  if (type) where.push("type = ?") && args.push(type);
+  if (status) where.push("status = ?") && args.push(status);
+  if (q)
+    where.push(
+      "instr(company || ' ' || name || ' ' || phone || ' ' || replace(phone, '-', '') || ' ' || COALESCE(email, '') || ' ' || message, ?) > 0",
+    ) && args.push(q);
+  if (cursor)
+    where.push("(created_at < ? OR (created_at = ? AND id < ?))") &&
+      args.push(cursor[1], cursor[1], cursor[2]);
+  try {
+    const rows =
+      (
+        await env.DB.prepare(
+          `SELECT id, type, company, name, phone, email, message, status, created_at FROM partnership_inquiries ${where.length ? "WHERE " + where.join(" AND ") : ""} ORDER BY created_at DESC, id DESC LIMIT ?`,
+        )
+          .bind(...args, PT_PAGE + 1)
+          .all()
+      ).results || [];
+    const page = rows.slice(0, PT_PAGE);
+    const ids = page.map((r) => r.id);
+    const [memos, counts] = await Promise.all([
+      ids.length
+        ? env.DB.prepare(
+            `SELECT id, inquiry_id, body, created_at FROM partnership_memos WHERE inquiry_id IN (${ids.map(() => "?").join(",")}) ORDER BY created_at LIMIT ?`,
+          )
+            .bind(...ids, PT_PAGE * PT_MEMOS_PER_INQUIRY)
+            .all()
+        : { results: [] },
+      env.DB.prepare(
+        `SELECT COUNT(*) AS total, COALESCE(SUM(status = '신규'), 0) AS fresh FROM partnership_inquiries`,
+      ).first(),
+    ]);
+    const byId = new Map();
+    for (const m of memos.results || []) {
+      const list = byId.get(m.inquiry_id) || [];
+      list.push({ id: m.id, body: m.body, createdAt: m.created_at });
+      byId.set(m.inquiry_id, list);
+    }
+    const last = page[page.length - 1];
+    return json({
+      ok: true,
+      items: page.map((r) => ({
+        id: r.id,
+        type: r.type,
+        company: r.company,
+        name: r.name,
+        phone: r.phone,
+        email: r.email || "",
+        message: r.message,
+        status: r.status,
+        createdAt: r.created_at,
+        memos: byId.get(r.id) || [],
+      })),
+      next: rows.length > PT_PAGE ? `${last.created_at}|${last.id}` : "",
+      total: counts?.total || 0,
+      fresh: counts?.fresh || 0,
+    });
+  } catch (e) {
+    return ptFail(request, env, "list", e);
+  }
+}
+
+async function handlePartnershipUpdate(request, env) {
+  const g = await workGate(request, env, "POST");
+  if (g.error) return g.error;
+  const id = String(g.body.id || "");
+  const status = String(g.body.status || "");
+  if (!/^pt[A-Za-z0-9]{14}$/.test(id)) return json({ error: "Invalid id" }, 400);
+  if (!PT_STATUS.has(status)) return json({ error: "Invalid status" }, 400);
+  try {
+    const r = await env.DB.prepare(
+      `UPDATE partnership_inquiries SET status = ?, updated_at = ? WHERE id = ?`,
+    )
+      .bind(status, new Date().toISOString(), id)
+      .run();
+    if (!(r.meta?.changes > 0)) return json({ error: "Not found" }, 404);
+    return json({ ok: true, id, status });
+  } catch (e) {
+    return ptFail(request, env, "update", e);
+  }
+}
+
+async function handlePartnershipDelete(request, env) {
+  const g = await workGate(request, env, "POST");
+  if (g.error) return g.error;
+  const id = String(g.body.id || "");
+  if (!/^pt[A-Za-z0-9]{14}$/.test(id)) return json({ error: "Invalid id" }, 400);
+  try {
+    const [, r] = await env.DB.batch([
+      env.DB.prepare(`DELETE FROM partnership_memos WHERE inquiry_id = ?`).bind(id),
+      env.DB.prepare(`DELETE FROM partnership_inquiries WHERE id = ?`).bind(id),
+    ]);
+    return json({ ok: true, id, deleted: (r?.meta?.changes || 0) > 0 });
+  } catch (e) {
+    return ptFail(request, env, "delete", e);
+  }
+}
+
+async function handlePartnershipMemoAdd(request, env) {
+  const g = await workGate(request, env, "POST");
+  if (g.error) return g.error;
+  const inquiryId = String(g.body.inquiryId || "");
+  const body = workText(g.body.body, 1000);
+  if (!/^pt[A-Za-z0-9]{14}$/.test(inquiryId))
+    return json({ error: "Invalid id" }, 400);
+  if (!body) return json({ error: "Memo required" }, 400);
+  try {
+    const row = await env.DB.prepare(
+      `SELECT (SELECT 1 FROM partnership_inquiries WHERE id = ?) AS found, (SELECT count(*) FROM partnership_memos WHERE inquiry_id = ?) AS n`,
+    )
+      .bind(inquiryId, inquiryId)
+      .first();
+    if (!row?.found) return json({ error: "Not found" }, 404);
+    if (Number(row.n) >= PT_MEMOS_PER_INQUIRY)
+      return json({ error: "Too many memos" }, 409);
+    const id = workNewId("pm");
+    const now = new Date().toISOString();
+    await env.DB.prepare(
+      `INSERT INTO partnership_memos (id, inquiry_id, body, created_at) VALUES (?, ?, ?, ?)`,
+    )
+      .bind(id, inquiryId, body, now)
+      .run();
+    return json({ ok: true, id, body, createdAt: now });
+  } catch (e) {
+    return ptFail(request, env, "memo", e);
+  }
+}
+
+async function handlePartnershipMemoDelete(request, env) {
+  const g = await workGate(request, env, "POST");
+  if (g.error) return g.error;
+  const id = String(g.body.id || "");
+  if (!/^pm[A-Za-z0-9]{14}$/.test(id)) return json({ error: "Invalid id" }, 400);
+  try {
+    const r = await env.DB.prepare(`DELETE FROM partnership_memos WHERE id = ?`)
+      .bind(id)
+      .run();
+    return json({ ok: true, id, deleted: (r.meta?.changes || 0) > 0 });
+  } catch (e) {
+    return ptFail(request, env, "memo-delete", e);
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────
 // 라우터
 // ─────────────────────────────────────────────────────────────────
 async function route(request, env) {
@@ -5334,6 +5643,8 @@ async function route(request, env) {
     return handleConsultationQuick(request, env);
   if (path === "/api/consultation/bar")
     return handleConsultationBar(request, env);
+  if (path === "/api/partnership")
+    return handlePartnershipSubmit(request, env);
   if (path === "/api/lead/meta") return handleMetaLead(request, env);
   if (path === "/api/lead/meta/heartbeat")
     return handleMetaLeadHeartbeat(request, env);
@@ -5368,6 +5679,18 @@ async function route(request, env) {
     return handleWorkCommentAdd(request, env);
   if (path === "/api/admin/works/comment-delete")
     return handleWorkCommentDelete(request, env);
+
+  // Admin partnership (제휴문의)
+  if (path === "/api/admin/partnership/list")
+    return handlePartnershipList(request, env);
+  if (path === "/api/admin/partnership/update")
+    return handlePartnershipUpdate(request, env);
+  if (path === "/api/admin/partnership/delete")
+    return handlePartnershipDelete(request, env);
+  if (path === "/api/admin/partnership/memo")
+    return handlePartnershipMemoAdd(request, env);
+  if (path === "/api/admin/partnership/memo-delete")
+    return handlePartnershipMemoDelete(request, env);
 
   // Admin content
   if (path === "/api/admin/content") return handleAdminContent(request, env);

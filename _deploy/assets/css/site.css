@@ -39,7 +39,7 @@
         /* 모바일 하단 메뉴바 — 3x2 grid, 항상 visible */
         .mobile-bottom-nav {
           display: grid;
-          grid-template-columns: repeat(3, 1fr);
+          grid-template-columns: repeat(4, 1fr);
           grid-auto-rows: 44px;
           background: #fffefb;
           border-top: 1px solid rgba(184, 154, 90, 0.2);
@@ -66,12 +66,14 @@
             background 0.2s,
             color 0.2s;
         }
-        .mbn-item:nth-child(3n) {
+        .mbn-item:nth-child(4),
+        .mbn-item:last-child {
           border-right: none;
         }
-        .mbn-item:nth-last-child(-n + 3) {
+        .mbn-item:nth-child(n + 5) {
           border-bottom: none;
         }
+        .mbn-item:last-child { grid-column: span 2; }
         .mbn-item:active,
         .mbn-item.active {
           background: linear-gradient(135deg, #d4bd7a 0%, #b8924a 100%);
@@ -457,7 +459,7 @@
             0 12px 32px rgba(20, 14, 6, 0.35),
             0 4px 12px rgba(212, 184, 112, 0.18);
           display: grid !important;
-          grid-template-columns: repeat(3, 1fr);
+          grid-template-columns: repeat(4, 1fr);
           grid-auto-rows: 44px;
           overflow: hidden;
           padding-bottom: 0 !important;
@@ -481,12 +483,14 @@
           text-overflow: ellipsis;
           padding: 0 4px;
         }
-        .mbn-item:nth-child(3n) {
+        .mbn-item:nth-child(4),
+        .mbn-item:last-child {
           border-right: none !important;
         }
-        .mbn-item:nth-last-child(-n + 3) {
+        .mbn-item:nth-child(n + 5) {
           border-bottom: none !important;
         }
+        .mbn-item:last-child { grid-column: span 2; }
         .mbn-item:active,
         .mbn-item.active {
           background: linear-gradient(
@@ -498,3 +502,13 @@
         }
       }
       /* ===== END MOBILE NAV C-FLOATING v11 ===== */
+
+/* 상단 메뉴 8개(2026-12-08 신중년 버스팅 추가): 1280px 이하에서 간격·글자를 줄여 한 줄로 둔다 */
+@media (max-width: 1280px) {
+  .gnb-menu { gap: 22px; }
+  .gnb-menu a { font-size: 14px; white-space: nowrap; }
+}
+@media (max-width: 1100px) {
+  .gnb-menu { gap: 14px; }
+  .gnb-menu a { font-size: 13px; }
+}

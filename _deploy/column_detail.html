@@ -464,6 +464,15 @@
           display: none;
         }
       }
+          /* 상단 메뉴 8개(2026-12-08 신중년 버스팅 추가): 1280px 이하에서 간격·글자를 줄여 한 줄로 둔다 */
+      @media (max-width: 1280px) {
+        .gnb-menu { gap: 22px; }
+        .gnb-menu a { font-size: 14px; white-space: nowrap; }
+      }
+      @media (max-width: 1100px) {
+        .gnb-menu { gap: 14px; }
+        .gnb-menu a { font-size: 13px; }
+      }
     </style>
   </head>
   <body>
@@ -556,6 +565,7 @@
           <li><a href="/consulting">맞춤컨설팅</a></li>
           <li><a href="/matchinglounge">차별화 시스템</a></li>
           <li><a href="/campaign">결혼장려 공익캠페인</a></li>
+          <li><a href="/busting">신중년 버스팅</a></li>
           <li><a href="/contact#form">상담문의</a></li>
         </ul>
         <a href="/contact#form" class="gnb-cta">상담 시작</a>
