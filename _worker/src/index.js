@@ -385,6 +385,7 @@ const SOURCE_LABEL = {
   bar: "하단바",
   submit: "상담문의",
   "fall-meeting": "가을미팅신청",
+  "newyear-busting": "새해버스팅신청",
   meta: "Meta 광고",
   "meta-ig": "Meta · Instagram",
   "meta-fb": "Meta · Facebook",
@@ -1200,7 +1201,7 @@ async function postToCafe24(env, fields) {
 
 // 브라우저 Pixel과 같은 event_id를 사용해 중복 전환을 하나로 묶는다.
 // 광고 성과 측정에 별도로 동의한 접수에만 호출한다.
-async function sendFallMeetingCapi(env, { eventId, phone, fbp, fbc, sourceUrl, ip, userAgent }) {
+async function sendFallMeetingCapi(env, { eventId, phone, fbp, fbc, sourceUrl, ip, userAgent, contentName }) {
   if (!env.META_PIXEL_ID || !env.META_CAPI_ACCESS_TOKEN) return;
   const phoneBytes = new TextEncoder().encode(phone.replace(/\D/g, ""));
   const digest = await crypto.subtle.digest("SHA-256", phoneBytes);
@@ -1216,7 +1217,7 @@ async function sendFallMeetingCapi(env, { eventId, phone, fbp, fbc, sourceUrl, i
       action_source: "website",
       event_source_url: sourceUrl,
       user_data: userData,
-      custom_data: { content_name: "가을미팅신청" },
+      custom_data: { content_name: contentName },
     }],
     access_token: env.META_CAPI_ACCESS_TOKEN,
   };
@@ -1610,7 +1611,7 @@ async function snapshotFallAudit(env) {
     { httpMetadata: { contentType: "application/json" } });
 }
 
-async function verifyFallTurnstile(env, token) {
+async function verifyFallTurnstile(env, token, action) {
   if (!env.FALL_TURNSTILE_SECRET || !token || token.length > 2048)
     return { ok: false, status: 422 };
   const controller = new AbortController();
@@ -1624,14 +1625,21 @@ async function verifyFallTurnstile(env, token) {
     });
     if (!response.ok) return { ok: false, status: 503 };
     const result = await response.json();
-    return { ok: result.success === true && result.action === "fall_meeting" &&
+    return { ok: result.success === true && result.action === action &&
       ["noblehong.com", "www.noblehong.com"].includes(result.hostname), status: 422 };
   } catch {
     return { ok: false, status: 503 };
   } finally { clearTimeout(timeout); }
 }
 
-async function handleFallMeeting(request, env) {
+// 버스팅 신청 페이지별 설정. 접수 흐름은 같고 나이 범위·출처 표기·Turnstile action만 다르다.
+const BUSTING_EVENTS = {
+  "fall-meeting": { label: "가을미팅신청", ageMin: 55, ageMax: 75, action: "fall_meeting" },
+  "newyear-busting": { label: "새해버스팅신청", ageMin: 49, ageMax: 69, action: "newyear_busting" },
+};
+
+async function handleFallMeeting(request, env, slug = "fall-meeting") {
+  const ev = BUSTING_EVENTS[slug];
   if (request.method !== "POST") return fallJson({ error: "Method not allowed" }, 405);
   if (!(request.headers.get("content-type") || "").toLowerCase().includes("application/json"))
     return fallJson({ error: "application/json required" }, 415);
@@ -1658,7 +1666,7 @@ async function handleFallMeeting(request, env) {
   if (!name) errors.push("name");
   if (!/^010-\d{4}-\d{4}$/.test(phone)) errors.push("phone");
   if (!gender) errors.push("gender");
-  if (!Number.isInteger(age) || age < 55 || age > 75) errors.push("age");
+  if (!Number.isInteger(age) || age < ev.ageMin || age > ev.ageMax) errors.push("age");
   if (body.agreePrivacy !== true) errors.push("agreePrivacy");
   if (errors.length) return fallJson({ error: "Invalid fields", fields: errors }, 400);
   if (!env.DB) return fallJson({ error: "Server misconfigured" }, 500);
@@ -1666,12 +1674,12 @@ async function handleFallMeeting(request, env) {
   if (await checkBlacklist(env, phone)) return fallJson({ ok: true, tracked: false });
   const { limited } = await checkRateLimit(env, ip);
   if (limited) return fallJson({ error: "Too many submissions" }, 429);
-  const verified = await verifyFallTurnstile(env, str(body.turnstileToken, 2050));
+  const verified = await verifyFallTurnstile(env, str(body.turnstileToken, 2050), ev.action);
   if (!verified.ok) return fallJson({ error: verified.status === 503 ? "Verification unavailable" : "Verification required" }, verified.status);
   const geo = fallGeo(request);
   const visitId = /^[0-9a-f-]{36}$/i.test(str(body.visitId, 40)) ? body.visitId : null;
   const ua = str(request.headers.get("user-agent") || "", 500);
-  let sourceUrl = "https://noblehong.com/fall-meeting/";
+  let sourceUrl = `https://noblehong.com/${slug}/`;
   try {
     const candidate = new URL(request.headers.get("referer") || sourceUrl);
     if (["noblehong.com", "www.noblehong.com", "noblehong.vercel.app"].includes(candidate.hostname))
@@ -1682,9 +1690,9 @@ async function handleFallMeeting(request, env) {
     ? body.eventId : null;
   const { id: recordId, error: saveError } = await saveConsultation(env, {
     이름: name, 연락처: phone, 성별: gender,
-    문의내용: `가을미팅신청 · 나이 ${age}세 · Meta 광고 성과 측정 ${trackingConsent ? "동의" : "미동의"}`,
+    문의내용: `${ev.label} · 나이 ${age}세 · Meta 광고 성과 측정 ${trackingConsent ? "동의" : "미동의"}`,
     개인정보동의: true, 마케팅동의: false,
-    상태: "접수", 출처: "가을미팅신청",
+    상태: "접수", 출처: ev.label,
     IP: ip, UserAgent: ua, Referrer: sourceUrl,
     접속국가: geo.country, 접속지역: geo.region, 접속도시: geo.city, 방문쿠키: visitId,
     제출일시: new Date().toISOString(),
@@ -1695,16 +1703,16 @@ async function handleFallMeeting(request, env) {
     return fallJson({ error: "Failed to save" }, 500);
   }
   await recordFallStage(env, auditFields, "d1_saved");
-  bgRun(env, tgConsult(env, "fall-meeting", {
-    name, phone, gender, message: `가을미팅신청 · 나이 ${age}세`,
+  bgRun(env, tgConsult(env, slug, {
+    name, phone, gender, message: `${ev.label} · 나이 ${age}세`,
   }, recordId).catch(() => {}));
   bgRun(env, postToCafe24(env, {
     in_course2: env.CRM_COURSE_CODE || "5002",
-    in_course_desc: "가을미팅신청",
+    in_course_desc: ev.label,
     u_name: name, u_hp: phoneDigits,
     u_gender: gender === "남성" ? "1" : "2",
     u_birthY: "1911", // 나이만 수집하므로 정확한 출생연도를 임의로 만들지 않는다.
-    u_memo: "가을미팅신청",
+    u_memo: ev.label,
     agree1: "Y", agree2: "N",
   }).then(async (result) => {
       if (result.status >= 400) throw new Error(`CRM HTTP ${result.status}`);
@@ -1714,11 +1722,11 @@ async function handleFallMeeting(request, env) {
     .catch(async (error) => {
       await recordCafe24Result(env, recordId, `fail:${String(error?.message || error).slice(0, 80)}`);
       await recordFallStage(env, auditFields, "crm_failed", String(error?.message || error));
-      await tgDebug(env, `[노블홍/fall-meeting] 카페24 전송 실패\nRecord:${recordId}\n${String(error?.message || error).slice(0, 200)}`);
+      await tgDebug(env, `[노블홍/${slug}] 카페24 전송 실패\nRecord:${recordId}\n${String(error?.message || error).slice(0, 200)}`);
     }));
   if (eventId) {
     bgRun(env, sendFallMeetingCapi(env, {
-      eventId, phone, ip, userAgent: ua, sourceUrl,
+      eventId, phone, ip, userAgent: ua, sourceUrl, contentName: ev.label,
       fbp: str(body.fbp, 150), fbc: str(body.fbc, 150),
     }).then(() => recordFallStage(env, auditFields, "capi_ok"))
       .catch((error) => recordFallStage(env, auditFields, "capi_failed", String(error?.message || error))));
@@ -3959,7 +3967,7 @@ const VA_SIDO = [
   ["경남", /경남|경상남|창원|김해|진주|양산|거제|통영|사천|밀양|마산|진해/],
   ["제주", /제주|서귀포/],
 ];
-const VA_LEAD_GROUP = `CASE WHEN "출처" LIKE 'meta%' THEN 'meta' WHEN "출처" = '가을미팅신청' THEN 'fall' ELSE 'home' END`;
+const VA_LEAD_GROUP = `CASE WHEN "출처" LIKE 'meta%' THEN 'meta' WHEN "출처" IN ('가을미팅신청', '새해버스팅신청') THEN 'fall' ELSE 'home' END`;
 // 앞 두 조건은 인덱스(idx_consultations_제출일시 / stable_page) 범위 검색용으로 하루씩 여유를 두고,
 // 뒤 두 조건이 KST 기준으로 정확히 자른다.
 const VA_LEAD_RANGE = `"제출일시" >= ? AND "제출일시" < ? AND datetime("제출일시", '+9 hours') >= ? AND datetime("제출일시", '+9 hours') < ?`;
@@ -5639,6 +5647,8 @@ async function route(request, env) {
     return handleConsultationSubmit(request, env);
   if (path === "/api/consultation/fall-meeting")
     return handleFallMeeting(request, env);
+  if (path === "/api/consultation/newyear-busting")
+    return handleFallMeeting(request, env, "newyear-busting");
   if (path === "/api/consultation/quick")
     return handleConsultationQuick(request, env);
   if (path === "/api/consultation/bar")

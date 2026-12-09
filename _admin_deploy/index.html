@@ -2666,6 +2666,7 @@
               <option value="meta-fb">Meta · Facebook</option>
               <option value="meta">Meta (기타)</option>
               <option value="가을미팅신청">가을미팅신청</option>
+              <option value="새해버스팅신청">새해버스팅신청</option>
             </select>
             <select id="filterStatus">
               <option value="">상태 전체</option>
@@ -3585,7 +3586,7 @@
           .filter(Boolean).join(" · ");
         if (ip) metaParts.push(`<span class="consult-meta-dot">·</span>IP ${esc(ip)}`);
         if (geo) metaParts.push(`<span class="consult-meta-dot">·</span>추정 위치 ${esc(geo)}`);
-        if (source === "가을미팅신청") {
+        if (source === "가을미팅신청" || source === "새해버스팅신청") {
           const crm = f["cafe24"] || "";
           const label = crm === "ok" ? "CRM 전달 확인" : crm.startsWith("fail:") ? "CRM 전달 오류" : "CRM 전달 확인 중";
           metaParts.push(`<span class="consult-meta-dot">·</span>${esc(label)}`);
