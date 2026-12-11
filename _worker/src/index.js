@@ -2051,7 +2051,9 @@ async function handleMetaLead(request, env) {
     .replace(/^\+?0{0,2}82-?/, "0")
     .replace(/^82(?=1\d)/, "0")
     // Meta/Make가 국가코드 없이 로컬번호(0…)에 +만 붙인 경우: +010… → 010…
-    .replace(/^\+(?=0)/, "");
+    .replace(/^\+(?=0)/, "")
+    // 앞자리 0까지 빠진 경우: +10XXXXXXXX → 010XXXXXXXX (2026-12-05 리드 유실). 미국 +1 은 11자리라 걸리지 않는다
+    .replace(/^\+(?=1[016789]\d{7,8}$)/, "0");
   const gender = str(body["성별"] || g.gender || "", 10);
   const marriage = str(body["혼인여부"] || g.marriage || "", 10);
   // 실측상 출생년도 응답이 자유입력이라 25건 중 11건이 4자리가 아니다("75", "1975년생" 등).
